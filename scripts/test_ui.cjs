@@ -1,0 +1,21 @@
+const {JSDOM}=require('jsdom');
+const fs=require('fs');const assert=require('node:assert/strict');const {randomUUID}=require('crypto');
+const base='http://127.0.0.1:8080';const key='studytrack.workspace.v1';
+async function setup(path,saved){const html=await (await fetch(base+path)).text();const dom=new JSDOM(html,{url:base+path,runScripts:'outside-only'});const w=dom.window;w.document.body.dataset.runtime='static';w.matchMedia=()=>({matches:true});w.structuredClone=structuredClone;w.crypto.randomUUID=randomUUID;w.HTMLElement.prototype.scrollIntoView=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};w.setInterval=cb=>{w.tick=cb;return 1};if(saved)w.localStorage.setItem(key,saved);w.eval(fs.readFileSync('public/assets/app.js','utf8'));w.eval(fs.readFileSync('public/assets/study.js','utf8'));await new Promise(r=>setTimeout(r,15));return dom}
+const flush=()=>new Promise(r=>setTimeout(r,15));
+(async()=>{
+ let dom=await setup('/planner'),w=dom.window,d=w.document;
+ assert.equal(d.querySelectorAll('.assignment-card').length,4);
+ d.querySelector('[data-new-task]').click();assert(d.querySelector('#task-dialog').open);
+ const f=d.querySelector('#task-form');f.elements.title.value='Integration test <safe>';f.elements.subject.value='Testing';f.elements.type.value='Homework';f.elements.due.value='2026-10-20';
+ f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await flush();assert.equal(d.querySelectorAll('.assignment-card').length,5);assert(!d.querySelector('#task-dialog').open);
+ let state=JSON.parse(w.localStorage.getItem(key));let added=state.tasks.find(t=>t.title==='Integration test <safe>');assert.equal(added.steps.length,4);assert(d.body.textContent.includes('Integration test <safe>'));assert(!d.querySelector('safe'));
+ const step=d.querySelector(`[data-task="${added.id}"][data-step]`);step.click();await flush();state=JSON.parse(w.localStorage.getItem(key));assert.equal(state.tasks.find(t=>t.id===added.id).steps[0].done,true);
+ d.querySelector(`[data-edit="${added.id}"]`).click();f.elements.title.value='Edited assignment';f.elements.due.value='2026-10-25';f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await flush();state=JSON.parse(w.localStorage.getItem(key));assert.equal(state.tasks.find(t=>t.id===added.id).title,'Edited assignment');assert.equal(state.tasks.find(t=>t.id===added.id).steps[0].done,true);
+ const add=d.querySelector(`[data-add-step="${added.id}"]`);add.elements.step.value='Custom review';add.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await flush();assert.equal(JSON.parse(w.localStorage.getItem(key)).tasks.find(t=>t.id===added.id).steps.length,5);
+ d.querySelector(`[data-complete="${added.id}"]`).click();await flush();d.querySelector('[data-filter="done"]').click();assert.equal(d.querySelectorAll('.assignment-card').length,1);
+ d.querySelector('#task-search').value='no match';d.querySelector('#task-search').dispatchEvent(new w.Event('input'));assert(d.body.textContent.includes('No matching assignments.'));
+ const saved=w.localStorage.getItem(key);dom.window.close();dom=await setup('/dashboard',saved);w=dom.window;d=w.document;assert.equal(d.querySelector('#active-stat').textContent,'4');assert.equal(d.querySelector('#completed-stat').textContent,'9');
+ d.querySelector('#timer-start').click();assert.equal(d.querySelector('#timer-start').textContent,'Pause focus');d.querySelector('#timer-start').click();assert.equal(JSON.parse(w.localStorage.getItem('studytrack.timer.v1')).running,false);d.querySelector('#timer-reset').click();d.querySelector('[data-minutes="15"]').click();assert.equal(d.querySelector('#timer-display').textContent,'15:00');d.querySelector('#timer-start').click();const realNow=w.Date.now;w.Date.now=()=>realNow()+901000;await w.tick();await flush();assert(d.querySelector('#focus-stat').textContent.includes('15'));await w.tick();assert.equal(JSON.parse(w.localStorage.getItem(key)).sessions.length,1);dom.window.close();
+ console.log('PASS: seed, create, escaped titles, edit, saved completion, custom steps, filters, search, dashboard metrics, timer start/pause/reset/completion, no duplicate sessions.');
+})().catch(e=>{console.error(e);process.exit(1)});

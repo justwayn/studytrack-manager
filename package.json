@@ -1,0 +1,14 @@
+{
+  "name": "studytrack-manager",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/tailwind.css -o ./public/assets/tailwind.css --minify",
+    "build": "npm run build:css && node scripts/export.mjs",
+    "start": "php -S 127.0.0.1:8080 -t public router.php"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.0",
+    "jsdom": "^30.1.2",
+    "tailwindcss": "^4.3.3"
+  }
+}
