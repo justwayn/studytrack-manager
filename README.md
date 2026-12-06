@@ -1,53 +1,74 @@
 # StudyTrack Manager
 
-A responsive, animated student-planning prototype using HTML, Tailwind CSS, vanilla JavaScript, and PHP 8.2+.
+StudyTrack Manager is a PHP 8.2+, MySQL/MariaDB, HTML, CSS, and vanilla JavaScript study planner. It includes registration and sign-in, email OTP, Google OAuth, task planning, focus sessions, deadlines, a calendar, and subscription checkout integration.
 
-## Run locally
+## Requirements
 
-From this folder:
+- PHP 8.2+ with `pdo_mysql`, `curl`, `openssl`, `mbstring`, and fileinfo extensions enabled
+- MySQL or MariaDB (XAMPP includes MariaDB)
+- Node.js/npm only if you plan to rebuild the CSS or static export
 
-```powershell
-& 'C:\xampp\php\php.exe' -S 127.0.0.1:8080 -t public router.php
-```
+## Run locally on Windows/XAMPP
 
-If PHP is on PATH, `npm start` does the same. Open http://127.0.0.1:8080.
+1. Clone this repository and open its folder in PowerShell.
+2. Copy `.env.example` to `.env`, then fill in local settings. The app reads `.env` through `router.php`; `.env` is intentionally excluded from Git.
+3. Start MySQL in the XAMPP Control Panel. The configured database user needs permission to create the `studytrack` database and tables. The app creates the database and schema when it first connects.
+4. Start the PHP development server from the project root:
 
-Compiled CSS is included, so Node is not required just to run the PHP prototype. To edit and rebuild styles: `npm install`, then `npm run build:css`.
+   ```powershell
+   & 'C:\xampp\php\php.exe' -S 127.0.0.1:8080 -t public router.php
+   ```
 
-## Pages and working features
+5. Open <http://127.0.0.1:8080>.
 
-- `/`: animated landing page, floating navigation tiles, moving grid, scroll reveals, walkthrough dialog, and FAQs.
-- `/dashboard`: live task counts, upcoming deadlines, checklist completion, progress, and a 15/25/50-minute focus timer with pause, resume, reset, and completed-session tracking.
-- `/planner`: create/edit assignments, generate editable template checklists, add custom steps, complete/reopen steps, search/filter/sort assignments, and rebuild dates for remaining steps.
+To use the default XAMPP database settings, set `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_NAME=studytrack`, `DB_USER=root`, and your local `DB_PASSWORD` in `.env`.
 
-The four initial assignments are sample content; their deadlines are relative to the day the workspace is first opened. No images from the supplied PDF are included.
+## Optional service setup
 
-## Persistence and prototype limits
+### Google sign-in
 
-The local PHP version saves each browser's workspace in a server session under `data/`, protected by an HTTP-only SameSite cookie and a CSRF token. The data directory must be writable. Sessions expire after approximately 30 days and are not authenticated user accounts. Clearing cookies loses access to that browser session. Session files are ignored by Git and excluded from deployment artifacts.
+Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in your private `.env`. For the default local URL, add `http://127.0.0.1:8080` as an authorized JavaScript origin and `http://127.0.0.1:8080/google-callback` as an authorized redirect URI in Google Cloud Console. Add each developer's own local callback when they use another host or port.
 
-The static hosted demo saves its workspace in browser localStorage. It does not run PHP or sync with the local PHP version. The focus timer stores its deadline in browser storage and reconciles elapsed time when a workspace page is open. It does not issue OS notifications while the app is closed.
+### Email OTP
 
-Assignment breakdowns use deterministic templates, not a live AI model. Email/push reminders, sign-in, cloud account sync, and learned study-habit recommendations are not implemented. Deadline reminders appear inside the dashboard.
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `MAIL_FROM`. For Gmail, use an App Password and keep it in your own `.env`; each teammate should configure their own mail credentials. Local OTP fallback output is written under `data/otp.log`, which Git ignores.
+
+### Stripe subscriptions
+
+Set `APP_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the four `STRIPE_PRICE_*` variables in `.env`. Use Stripe test-mode credentials for development and configure the webhook endpoint at `/billing/webhook`. Without these values, billing is not active.
+
+## Workspace pages
+
+- `/dashboard` — overview, subscription offer, notifications, and next steps
+- `/planner` — create and manage assignments and checklists
+- `/focus` — focus timer and saved session history
+- `/deadlines` — upcoming, overdue, and completed assignments
+- `/calendar` — monthly assignment due-date view
+- `/profile` — account details and profile picture
+- `/subscription` — plans and billing options
+
+## Sharing this project safely
+
+- Commit `.env.example` so teammates know which settings to configure.
+- Do not commit `.env`, real OAuth credentials, Gmail App Passwords, Stripe keys, OTP logs, database files, or PHP session data. These are excluded by `.gitignore`.
+- Share actual service credentials through a password manager or the appropriate GitHub environment/repository secrets, not in source files or chat.
+- Credentials previously pasted or shown in screenshots should be revoked and replaced before using them again.
+- Each teammate should copy `.env.example` to `.env` and provide their own credentials. Never ask Git to force-add `.env`.
+
+## Build commands
+
+The checked-in CSS lets the PHP app run without Node. To rebuild styles, run `npm install` and `npm run build:css`. `npm start` starts the PHP development server when PHP is on PATH.
 
 ## Source map
 
-- `public/index.php`: shared document and landing page.
-- `src/workspace.php`: dashboard and planner markup.
-- `public/api.php`: validated session-backed JSON API.
-- `public/assets/study.js`: task planning, UI interactions, persistence, and focus timer.
-- `public/assets/app.js`: navigation, reveals, and walkthrough dialog.
-- `public/assets/style.css` and `workspace.css`: visual theme and responsive layouts.
-- `src/tailwind.css`: Tailwind entry point.
-- `scripts/export.mjs`: PHP-rendered static export for the hosted demo.
-- `public/assets/studytrack-logo.png`: transparent supplied-logo edit.
+- `router.php` — local `.env` loading and application routes
+- `public/index.php`, `src/workspace.php` — shared shell and workspace page markup
+- `public/auth.php`, `public/api.php`, `public/db.php`, `public/mailer.php` — accounts, workspace API, database schema, and email
+- `public/billing.php`, `public/subscription.php` — Stripe billing integration and plan page
+- `public/assets/study.js` — planner, notifications, calendar, focus timer, and page interactions
+- `public/assets/*.css` — site, workspace, and component styles
+- `scripts/` — static export and optional test/build helpers
 
-## Validation
+## Current limitations
 
-`python scripts/test_api.py` checks the running PHP server's routes, assets, persistence, step updates, CSRF rejection, and invalid-date rejection using a separate test session. `node scripts/test_ui.cjs` runs DOM integration tests for the planner, dashboard, and timer. These are not visual browser tests.
-
-## Visual reference and logo
-
-Design direction: [Alturos landing page by Barly Design / Uxerflow](https://dribbble.com/shots/26627259-Alturos-Landing-Page). The implementation adapts the dark teal geometry, floating elements, and serif accents to StudyTrack Manager.
-
-The user-supplied STM / Smart Task Mentor logo was processed with the built-in image generation tool to remove its white background, preserving the supplied lettering and colors. Edit prompt: "Remove only the white background, including white negative spaces, to genuine alpha transparency. Preserve the existing graduation-cap/chat/checklist logo, exact blue/navy/teal gradients, proportions, and all lettering verbatim: STM and Smart Task Mentor. Do not redesign, add, recolor, or change any text. Tight clean edges, no white fringe."
+Stripe checkout only works when valid Stripe products, prices, and webhook secrets are configured. The app is a development project; use HTTPS, secure production secrets, and a production-ready deployment/database setup before publishing it for real users.

@@ -1,6 +1,11 @@
 node_modules/
+.env
+.env.*
+!.env.example
 data/*.json
+data/*.log
 data/sess_*
+data/studytrack.sqlite
 reference.jpg
 *.log
 .sites-runtime/
