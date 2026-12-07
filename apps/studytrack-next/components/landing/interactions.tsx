@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import Lenis from "lenis";
+import { Check, Menu, Play, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Brand } from "@/components/shared/brand";
 import { LegacyAssets } from "@/components/shared/legacy-assets";
-import { PageEntrance } from "@/components/shared/page-entrance";
 
 const OpenDemo = createContext(() => {});
 const motionQuery = "(prefers-reduced-motion: reduce)";
@@ -46,16 +47,56 @@ export function Reveal({ tag: Tag = "div", className = "", href, id, label, chil
 
 export function DemoTrigger() {
   const open = useContext(OpenDemo);
-  return <button className="btn btn-glass" type="button" data-demo onClick={open}><span className="play-icon">▶</span> See how it works</button>;
+  return (
+    <button className="btn btn-glass" type="button" data-demo onClick={open}>
+      <Play className="landing-icon" aria-hidden="true" focusable="false" />
+      See how it works
+    </button>
+  );
 }
 
 export function LandingInteractions({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const landing = useRef<HTMLDivElement>(null);
+  const reducedMotion = useSyncExternalStore(subscribeMotion, () => window.matchMedia(motionQuery).matches, () => true);
   const motion = useMotion();
+  useEffect(() => {
+    const root = landing.current;
+    if (!root || reducedMotion) return;
+
+    const scroll = new Lenis({
+      eventsTarget: root,
+      autoRaf: true,
+      lerp: 0.16,
+      syncTouch: false,
+      allowNestedScroll: true,
+      stopInertiaOnNavigate: true,
+      virtualScroll: ({ event, deltaX, deltaY }) => {
+        if (dialog.current?.open || (event.type === "wheel" && Math.abs(deltaX) > Math.abs(deltaY))) {
+          scroll.reset();
+          return false;
+        }
+        return true;
+      },
+    });
+
+    // Leave fragment navigation, focus and history to the browser.
+    function cancelInertia() { scroll.reset(); }
+    const listeners = new AbortController();
+    const capture = { capture: true, signal: listeners.signal };
+    root.addEventListener("click", cancelInertia, capture);
+    window.addEventListener("keydown", cancelInertia, capture);
+    window.addEventListener("popstate", cancelInertia, capture);
+    return () => {
+      listeners.abort();
+      scroll.destroy();
+    };
+  }, [reducedMotion]);
+
   return (
     <OpenDemo.Provider value={() => dialog.current?.showModal()}>
-      <div className={`legacy-app${motion ? " js-motion" : ""}`}>
+      <div ref={landing} className={`legacy-app landing-page${motion ? " js-motion" : ""}`}>
         <LegacyAssets workspace />
         <header className="site-header">
           <Brand />
@@ -66,25 +107,42 @@ export function LandingInteractions({ children }: { children: ReactNode }) {
           <div className="header-actions"><Link href="/dashboard" className="login-link">Open dashboard</Link>
             <Link href="/planner" className="btn btn-small btn-outline">Start planning</Link>
             <button type="button" className="menu-toggle" aria-label="Toggle navigation" aria-controls="landing-navigation" aria-expanded={menu}
-              onClick={() => setMenu(!menu)}>☰</button></div>
+              onClick={() => setMenu(!menu)}>
+              <Menu className="landing-icon" aria-hidden="true" focusable="false" />
+            </button>
+          </div>
         </header>
         {children}
-        <dialog ref={dialog} id="demo-dialog" aria-labelledby="demo-title" onClick={(event) => {
+        <dialog ref={dialog} data-lenis-prevent id="demo-dialog" aria-labelledby="demo-title" onClick={(event) => {
           if (event.target !== event.currentTarget) return;
           const bounds = event.currentTarget.getBoundingClientRect();
           if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close();
         }}>
-          <button type="button" className="dialog-close" aria-label="Close demo" onClick={() => dialog.current?.close()}>×</button>
+          <button type="button" className="dialog-close" aria-label="Close demo" onClick={() => dialog.current?.close()}>
+            <X className="landing-icon" aria-hidden="true" focusable="false" />
+          </button>
           <span className="eyebrow">MEET YOUR STUDY SPACE</span><h2 id="demo-title">One assignment.<br /><em>A few doable steps.</em></h2>
           <div className="landing-task-list">
-            <div><span className="task-check checked">✓</span><span>Add your assignment<small>Subject, type, and deadline</small></span></div>
-            <div><span className="task-check checked">✓</span><span>Create your study plan<small>Small steps across the time you have</small></span></div>
-            <div><span className="task-check" /><span>Focus on your next step<small>A flexible timer and visible progress</small></span></div>
+            <div>
+              <span className="task-check checked" role="img" aria-label="Completed">
+                <Check className="landing-icon" aria-hidden="true" focusable="false" />
+              </span>
+              <span>Add your assignment<small>Subject, type, and deadline</small></span>
+            </div>
+            <div>
+              <span className="task-check checked" role="img" aria-label="Completed">
+                <Check className="landing-icon" aria-hidden="true" focusable="false" />
+              </span>
+              <span>Create your study plan<small>Small steps across the time you have</small></span>
+            </div>
+            <div>
+              <span className="task-check" role="img" aria-label="Pending" />
+              <span>Focus on your next step<small>A flexible timer and visible progress</small></span>
+            </div>
           </div>
           <p>Try the sample workspace, then add your own assignment to see it in action.</p>
           <Link className="btn btn-white" href="/planner">Open the study planner</Link>
         </dialog>
-        <PageEntrance />
       </div>
     </OpenDemo.Provider>
   );

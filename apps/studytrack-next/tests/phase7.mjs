@@ -53,8 +53,9 @@ async function keyboard(page) {
   const opener = page.locator("#account-menu-toggle");
   await opener.focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Log out", exact: true }).filter({ visible: true }).focus();
+  await page.getByRole("menuitem", { name: "Log out", exact: true }).focus();
   await page.keyboard.press("Enter");
+  await page.locator("#logout-dialog[open]").waitFor();
   const focusedInDialog = await page.evaluate(() => Boolean(document.activeElement?.closest("dialog[open]")));
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.activeElement?.id === "account-menu-toggle");

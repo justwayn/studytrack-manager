@@ -1,0 +1,53 @@
+.planner-focus-popover {
+  z-index: 40;
+  box-sizing: border-box;
+  border: 1px solid #40595d;
+  border-radius: 12px;
+  background: var(--stm-workspace-surface);
+  color: var(--text);
+}
+.planner-focus-trigger.btn {
+  min-height: 40px;
+  gap: 8px;
+  background: var(--stm-workspace-accent);
+  color: #111b1c;
+}
+.planner-focus-trigger.btn:hover { transform: none; background: #c5e2d7; box-shadow: none; }
+.planner-focus-popover {
+  width: min(290px, calc(100vw - 24px));
+  max-height: var(--radix-popover-content-available-height);
+  overflow: auto;
+  padding: 16px;
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.planner-focus-popover form { margin: 0; }
+.planner-focus-popover h3 { margin: 0 0 4px; font-size: 16px; font-weight: 500; }
+.planner-focus-popover p { margin: 0 0 8px; color: var(--stm-workspace-secondary); font-size: 13px; }
+.planner-focus-popover fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.planner-focus-popover label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
+.planner-focus-popover input[type="radio"] { width: 16px; height: 16px; margin: 0; accent-color: var(--stm-workspace-accent); }
+.planner-focus-popover input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid #40595d;
+  border-radius: 8px;
+  background: var(--stm-workspace-background);
+  color: var(--text);
+  font: inherit;
+}
+.planner-focus-submit { margin-block-start: 8px; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+.planner-focus-submit button { width: 100%; }
+.planner-focus-popover[data-state="open"] { animation: study-date-enter 180ms ease-out both; }
+.planner-focus-popover[data-state="closed"] { animation: study-date-exit 150ms ease-out both; pointer-events: none; }
+
+@media (max-width: 650px) {
+  .planner-focus-trigger.btn,
+  .planner-focus-popover label,
+  .planner-focus-popover input[type="number"] { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planner-focus-popover[data-state] { animation: none; }
+}

@@ -1,9 +1,15 @@
 "use client";
 
+import { ListChecks, Trash2, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { FloatingField } from "@/components/auth/floating-field";
+import { DatePicker } from "@/components/shared/date-picker";
+import { FormSelect } from "@/components/shared/form-select";
 import { addDays, newTask, schedule } from "@/domain/study/planning";
 import { priorities, taskTypes, type Task, type TaskFields } from "@/domain/study/schema";
 import { useWorkspace } from "./state";
+
+const priorityTones = { Medium: "amber", High: "coral", Low: "mint" } as const;
 
 const OpenAssignment = createContext<(task?: Task, onCreated?: () => void) => void>(() => {});
 
@@ -30,17 +36,60 @@ export function AssignmentDialogs({ children }: { children: ReactNode }) {
 
 function AssignmentDialog({ task, onCreated, onClose }: { task?: Task; onCreated?: () => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const editTrigger = useRef<Element | null>(null);
+  const returnToEditor = useRef(false);
+  const deleted = useRef(false);
   const [formError, setFormError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [invalid, setInvalid] = useState({ title: false, subject: false });
+  const create = !task;
   const { today, busy, mutate } = useWorkspace();
 
   useEffect(() => {
     const element = dialog.current;
-    if (!element?.open) element?.showModal();
+    if (element && !element.open) {
+      editTrigger.current = document.activeElement;
+      element.showModal();
+    }
   }, []);
+
+  useEffect(() => {
+    const element = confirmation.current;
+    if (confirmDelete && element && !element.open) {
+      element.showModal();
+      element.querySelector<HTMLButtonElement>("[data-cancel-delete]")?.focus();
+    }
+  }, [confirmDelete]);
+
+  function dismiss(element = dialog.current) {
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && element?.getAnimations) {
+      setClosing(true);
+    } else {
+      element?.close();
+    }
+  }
+
+  useEffect(() => {
+    if (!closing) return;
+    const element = confirmDelete ? confirmation.current : dialog.current;
+    if (!element) return;
+    const animations = element.getAnimations().filter((animation) =>
+      "animationName" in animation && animation.animationName === "assignment-form-exit");
+    let active = true;
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (active) element.close();
+    });
+    return () => { active = false; };
+  }, [closing, confirmDelete]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || closing) return;
     const values = new FormData(event.currentTarget);
     const fields = {
       title: String(values.get("title")).trim(), subject: String(values.get("subject")).trim(),
@@ -48,9 +97,12 @@ function AssignmentDialog({ task, onCreated, onClose }: { task?: Task; onCreated
       priority: values.get("priority") as Task["priority"], notes: String(values.get("notes")).trim(),
     } satisfies TaskFields;
     if (!fields.title || !fields.subject) {
+      setInvalid({ title: !fields.title, subject: !fields.subject });
       setFormError("Please enter a title and subject.");
       return;
     }
+    setInvalid({ title: false, subject: false });
+    setFormError("");
     const error = await mutate((draft) => {
       if (!task) {
         draft.tasks.unshift(newTask(fields, today));
@@ -64,57 +116,132 @@ function AssignmentDialog({ task, onCreated, onClose }: { task?: Task; onCreated
     if (error) setFormError(error);
     else {
       if (!task) onCreated?.();
-      dialog.current?.close();
+      dismiss();
     }
   }
 
   async function removeAssignment() {
-    if (!task) return;
+    if (!task || busy || closing || deleting) return;
+    setDeleteError("");
+    setDeleting(true);
     const error = await mutate((draft) => {
       draft.tasks = draft.tasks.filter((item) => item.id !== task.id);
     }, "Assignment deleted.");
-    if (error) setFormError(error);
-    else dialog.current?.close();
+    setDeleting(false);
+    if (error) setDeleteError(error);
+    else {
+      deleted.current = true;
+      if (confirmation.current?.open) dismiss(confirmation.current);
+      else if (document.activeElement === editTrigger.current || document.activeElement === document.body) {
+        requestAnimationFrame(() => {
+          if (!editTrigger.current?.isConnected && document.activeElement === document.body) {
+            document.querySelector<HTMLInputElement>("#task-search")?.focus();
+          }
+        });
+      }
+    }
   }
 
-  return (
-    <dialog ref={dialog} id="task-dialog" className="task-dialog" aria-labelledby="task-dialog-title" onClose={onClose}>
-      <button type="button" className="dialog-close" data-close-task aria-label="Close assignment form" onClick={() => dialog.current?.close()}>×</button>
+  function closeConfirmation() {
+    if (returnToEditor.current) {
+      setClosing(false);
+      setConfirmDelete(false);
+    } else {
+      dialog.current?.close();
+    }
+  }
+
+  useEffect(() => {
+    if (!confirmDelete && returnToEditor.current) {
+      returnToEditor.current = false;
+      deleteTrigger.current?.focus();
+    }
+  }, [confirmDelete]);
+
+  return <>
+    <dialog ref={dialog} id="task-dialog" className={create ? "task-dialog assignment-form assignment-create" : "task-dialog assignment-form"}
+      data-confirming-delete={confirmDelete ? "" : undefined}
+      data-closing={closing && !confirmDelete ? "" : undefined} aria-labelledby="task-dialog-title"
+      aria-describedby={create ? "assignment-intro form-help" : "form-help"} onClose={() => {
+        onClose();
+        if (deleted.current && !editTrigger.current?.isConnected) {
+          document.querySelector<HTMLInputElement>("#task-search")?.focus();
+        }
+      }}
+      onCancel={(event) => { event.preventDefault(); dismiss(); }}>
+      <button type="button" className="dialog-close" data-close-task aria-label="Close assignment form" onClick={() => dismiss()}><X size={18} aria-hidden="true" /></button>
       <span className="eyebrow">MAKE ROOM FOR YOUR NEXT SMALL WIN</span>
-      <h2 id="task-dialog-title">{confirmDelete ? "Delete assignment?" : task ? <>A little <em>adjustment.</em></> : <>Let’s make <em>a plan.</em></>}</h2>
-      <form id="task-form" hidden={confirmDelete} onSubmit={submit}>
+      <h2 id="task-dialog-title">{task ? <>A little <em>adjustment.</em></> : <>Create a <em>study plan.</em></>}</h2>
+      {create && <p id="assignment-intro">Start with the details. We’ll help you break it down.</p>}
+      <form id="task-form" onSubmit={submit} aria-busy={busy || undefined}>
         <input type="hidden" name="id" value={task?.id ?? ""} />
-        <label>Assignment title<input name="title" defaultValue={task?.title} required maxLength={100} placeholder="e.g. Research paper on sustainable cities" /></label>
+        <FloatingField label="Assignment title" name="title" defaultValue={task?.title} required maxLength={100}
+          aria-invalid={invalid.title || undefined} aria-describedby={invalid.title ? "form-error" : undefined}
+          onChange={() => { if (invalid.title) setInvalid({ ...invalid, title: false }); }} />
         <div className="form-grid">
-          <label>Subject<input name="subject" defaultValue={task?.subject} required maxLength={50} placeholder="e.g. Research Methods" /></label>
-          <label>Assignment type<select name="type" defaultValue={task?.type}>{taskTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
+          <FloatingField label="Subject" name="subject" defaultValue={task?.subject} required maxLength={50}
+            aria-invalid={invalid.subject || undefined} aria-describedby={invalid.subject ? "form-error" : undefined}
+            onChange={() => { if (invalid.subject) setInvalid({ ...invalid, subject: false }); }} />
+          <FormSelect label="Assignment type" name="type" options={taskTypes} defaultValue={task?.type ?? taskTypes[0]}
+            container={() => dialog.current} />
         </div>
         <div className="form-grid">
-          <label>Due date<input type="date" name="due" defaultValue={task?.due ?? addDays(5, today)} required /></label>
-          <label>Priority<select name="priority" defaultValue={task?.priority}>{priorities.map((priority) => <option key={priority}>{priority}</option>)}</select></label>
+          <DatePicker label="Due date" name="due" defaultValue={task?.due ?? addDays(5, today)} required
+            container={() => dialog.current} onExitEscape={() => dismiss()} />
+          <FormSelect label="Priority" name="priority" options={priorities} defaultValue={task?.priority ?? priorities[0]}
+            tones={priorityTones} container={() => dialog.current} />
         </div>
         <label>Notes <span className="muted">(optional)</span><textarea name="notes" defaultValue={task?.notes} maxLength={1000} rows={3} placeholder="What do you need to remember?" /></label>
-        <p className="form-help" id="form-help">{task ? "Your checklist stays intact. Changing the deadline updates the dates for remaining steps." : "We’ll create a suggested checklist you can adjust as you go."}</p>
+        <p className="form-help assignment-checklist-hint" id="form-help">
+          <ListChecks size={16} aria-hidden="true" />
+          <span>{create
+            ? "We’ll create a suggested checklist you can adjust as you go."
+            : "Your checklist stays intact. Changing the deadline updates the dates for remaining steps."}</span>
+        </p>
         <div className="form-actions">
-          {task && <button type="button" className="text-button" disabled={busy} onClick={() => {
+          {task && <button ref={deleteTrigger} type="button" className="text-button" disabled={busy || closing} onClick={() => {
             setFormError("");
+            setDeleteError("");
             setConfirmDelete(true);
           }}>Delete assignment</button>}
-          <button type="button" className="btn btn-outline btn-small" data-close-task onClick={() => dialog.current?.close()}>Cancel</button>
-          <button type="submit" className="btn btn-white btn-small" id="save-task" disabled={busy}>{task ? "Save changes" : "Create study plan"}</button>
+          <button type="button" className="btn btn-outline btn-small" data-close-task onClick={() => dismiss()}>Cancel</button>
+          <button type="submit" className="btn btn-white btn-small" id="save-task" disabled={busy || closing}>{task ? "Save changes" : "Create study plan"}</button>
         </div>
       </form>
-      {confirmDelete && <>
-        <p className="form-help">Delete {task?.title} and its checklist? Saved focus sessions will remain.</p>
-        <div className="form-actions">
-          <button type="button" className="btn btn-outline btn-small" disabled={busy} onClick={() => {
-            setFormError("");
-            setConfirmDelete(false);
-          }}>Keep assignment</button>
-          <button type="button" className="btn btn-white btn-small" disabled={busy} onClick={() => void removeAssignment()}>Confirm deletion</button>
-        </div>
-      </>}
       <p id="form-error" role="alert" className="negative" hidden={!formError}>{formError}</p>
     </dialog>
-  );
+    {confirmDelete && task && (
+      <dialog ref={confirmation} className="task-dialog assignment-form assignment-delete"
+        aria-labelledby="assignment-delete-title" aria-describedby="assignment-delete-help"
+        data-closing={closing ? "" : undefined} onClose={closeConfirmation}
+        onCancel={(event) => { event.preventDefault(); dismiss(event.currentTarget); }}
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) return;
+          const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+            dismiss(event.currentTarget);
+          }
+        }}>
+        <div className="assignment-delete-icon negative"><Trash2 size={20} aria-hidden="true" /></div>
+        <h2 id="assignment-delete-title">Delete assignment?</h2>
+        <p id="assignment-delete-help">This permanently removes the assignment, its checklist, and checklist progress. Saved focus sessions will remain.</p>
+        <div className="assignment-delete-details">
+          <strong>{task.title}</strong>
+          <span>{task.subject}</span>
+        </div>
+        {deleteError && <p role="alert" className="negative">{deleteError}</p>}
+        <div className="form-actions">
+          <button type="button" data-cancel-delete className="btn btn-outline btn-small" disabled={busy || closing} onClick={() => {
+            returnToEditor.current = true;
+            dismiss(confirmation.current);
+          }}>Cancel</button>
+          <button type="button" className="btn btn-small assignment-delete-primary negative" disabled={busy || closing || deleting}
+            aria-busy={deleting || undefined} onClick={() => void removeAssignment()}>
+            <span className="assignment-delete-button-width" aria-hidden="true">Delete assignment</span>
+            <span>{deleting ? "Deleting…" : "Delete assignment"}</span>
+          </button>
+        </div>
+      </dialog>
+    )}
+  </>;
 }

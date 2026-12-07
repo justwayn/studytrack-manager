@@ -1,0 +1,16 @@
+# Roadmap
+
+**Planned** means scoped future work. **In progress** means active work or acceptance. **Implemented** means present in source. **Verified** names its evidence and environment. **Deferred** requires a later decision or authorization.
+
+| Status | Work | Evidence or next step |
+| --- | --- | --- |
+| Verified | Isolated Next.js foundation, identity, workspace parity, and quota handling at migration checkpoints | Prior fixture builds, suites, and Chromium comparisons are recorded in the [tracker](migration/MIGRATION_TRACKER.md) and [Phase 7 audit](migration/PHASE_7_AUDIT.md). |
+| Verified | Real Google and Gmail authentication at the local Free MVP checkpoint | Owner-reported local acceptance, distinct from mock-provider suites. [Release evidence](migration/MVP_RELEASE_READINESS.md) |
+| Implemented | Stripe checkout, webhook, reconciliation, and entitlements | Local transport evidence exists. Actual Stripe sandbox and live activation remain open. [Billing verification](migration/BILLING_VERIFICATION.md) |
+| Implemented | Workspace shell, Dashboard, Planner, Focus, Deadlines, Calendar, and standalone Profile refinements | Present in the current UI checkout. [Change summary](CHANGELOG.md) |
+| In progress | Acceptance of the current UI revisions | Review compact layouts, focus order and restoration, touch targets, and section reflow. Verify the photo preview/save/reset flows and compact duration selector. [Checklist](TESTING.md) |
+| Planned | Cross-page consistency and remaining accessibility findings | Align due-status wording and controls where useful. Recheck historical contrast and landmark findings against current pages. [Audit](migration/PHASE_7_AUDIT.md) |
+| Planned | Current regression and performance baseline | Run authorized disposable-fixture regressions and measure slow-device and authenticated paths. [Testing](TESTING.md) · [Performance](PERFORMANCE.md) |
+| Planned | Hosted Free MVP readiness | Confirm hosted TLS, least-privilege schema access, backup/restore, origin and provider delivery on an approved preview. [Release gates](migration/MVP_RELEASE_READINESS.md) |
+| Deferred | Shared-schema cutover, public deployment, live billing, and subscription lifecycle changes | Owner authorization and distinct verification are required. [Deployment](migration/DEPLOYMENT_PLAN.md) · [Policy](migration/SUBSCRIPTION_POLICY.md) |
+| Deferred | Future ideas | Consider a supported demo transfer flow and optional private-account browser tools only after ownership, consent, and support policy are settled. [Open decisions](migration/MIGRATION_TRACKER.md#open-decisions-and-evidence-requests) |

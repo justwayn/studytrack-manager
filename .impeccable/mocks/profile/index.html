@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Profile design review · StudyTrack Manager</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #0e1519; color: #edf1f1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1800px; margin: auto; padding: clamp(16px, 3vw, 44px); }
+  header { margin-bottom: 28px; }
+  h1 { margin: 0; font-size: clamp(30px, 4vw, 44px); font-weight: 500; letter-spacing: -.035em; }
+  h1 em { color: #a8d7c5; font-family: Georgia, serif; }
+  h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+  p { margin: 0; color: #b0c6c9; }
+  .comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  figure { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  figure a { display: block; color: #a8d7c5; border-radius: 12px; }
+  figure a:focus-visible { outline: 2px solid #a8d7c5; outline-offset: 4px; }
+  img { display: block; width: 100%; height: auto; border: 1px solid #30434a; border-radius: 12px; }
+  figcaption { flex: 1; font-size: 14px; }
+  .mobile { margin-top: 32px; padding-top: 24px; border-top: 1px solid #30434a; }
+  .mobile figure { max-width: 390px; }
+  @media (max-width: 820px) { .comparison { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <header>
+    <h1>My <em>profile.</em> Design review</h1>
+    <p>Compare the three directions. Open any mockup to inspect it at full size.</p>
+  </header>
+  <section class="comparison" aria-label="Desktop design options">
+    <figure>
+      <a href="01.png"><img src="01.png" alt="Two-column profile editor with portrait and photo picker on the left and paired detail fields on the right"></a>
+      <figcaption><h2>1. Two-column editor</h2><p>Recommended. Gives photo selection and profile details distinct places within one form.</p></figcaption>
+    </figure>
+    <figure>
+      <a href="02.png"><img src="02.png" alt="Compact two-column profile editor with a smaller identity area and tighter form spacing"></a>
+      <figcaption><h2>2. Compact laptop editor</h2><p>Reduces the height of the header, identity area, and form for short laptop screens.</p></figcaption>
+    </figure>
+    <figure>
+      <a href="03.png"><img src="03.png" alt="Profile editor with a horizontal identity row above a single form"></a>
+      <figcaption><h2>3. Horizontal identity row</h2><p>Places the portrait and upload above the editor, giving the fields the full working width.</p></figcaption>
+    </figure>
+  </section>
+  <section class="mobile" aria-label="Mobile design">
+    <figure>
+      <figcaption><h2>Option 1 at 390 px</h2><p>The identity column becomes a compact row above the stacked form.</p></figcaption>
+      <a href="mobile.png"><img src="mobile.png" alt="Mobile profile editor showing a compact identity row, vertically stacked fields, and full-width Save profile button"></a>
+    </figure>
+  </section>
+</main>
+</html>

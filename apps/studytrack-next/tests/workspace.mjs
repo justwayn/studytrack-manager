@@ -338,13 +338,55 @@ async function checkInteractions({ origin, openBrowser, login, otherEmail, other
   await page.locator("#notification-panel").waitFor();
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#notification-toggle").getAttribute("aria-expanded"), "false");
-  assert(await page.locator("#notification-toggle").evaluate((element) => document.activeElement === element));
+  await page.waitForFunction(() => document.activeElement?.id === "notification-toggle");
 
-  await page.locator("#account-menu-toggle").click();
-  await page.locator('[data-request-logout]').click();
-  await page.locator("#logout-dialog[open]").waitFor();
-  await page.locator("[data-cancel-logout]").click();
-  await page.locator("#logout-dialog[open]").waitFor({ state: "detached" });
+  const accountToggle = page.locator("#account-menu-toggle");
+  const logout = page.locator("#logout-dialog");
+  const dismiss = page.locator("[data-cancel-logout]");
+  const openLogout = async () => {
+    await accountToggle.click();
+    await page.locator("[data-request-logout]").click();
+    await page.locator("#logout-dialog[open]").waitFor();
+  };
+  await openLogout();
+  assert.equal(await logout.evaluate((element) => getComputedStyle(element).transitionDuration), "0s");
+  await dismiss.click();
+  await logout.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.id === "account-menu-toggle");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openLogout();
+  const supportsTransition = await logout.evaluate(() =>
+    CSS.supports("overlay: auto") && CSS.supports("transition-behavior: allow-discrete"));
+  await logout.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+  assert.equal(await logout.evaluate((element) => getComputedStyle(element, "::backdrop").backdropFilter), "blur(3px)");
+  await page.keyboard.press("Tab");
+  assert(await logout.evaluate((element) => element.contains(document.activeElement)));
+  const exit = await logout.evaluate((element) => {
+    element.querySelector("[data-cancel-logout]").click();
+    return { open: element.open, display: getComputedStyle(element).display,
+      duration: getComputedStyle(element).transitionDuration };
+  });
+  assert.equal(exit.open, false);
+  if (supportsTransition) {
+    assert.notEqual(exit.display, "none", "Dismissed dialog should still render during its exit");
+    assert.match(exit.duration, /^0\.15s/);
+  }
+  await openLogout();
+  await page.keyboard.press("Escape");
+  await logout.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.id === "account-menu-toggle");
+
+  const desktop = page.viewportSize();
+  await openLogout();
+  await page.setViewportSize({ width: 390, height: 600 });
+  const bounds = await logout.boundingBox();
+  assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390);
+  await page.mouse.click(2, 2);
+  await logout.waitFor({ state: "hidden" });
+  await page.setViewportSize(desktop);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  console.log("PASS: logout dialog backdrop, animated exit, rapid reopening, keyboard focus, mobile dismissal, and reduced motion.");
   await page.goto(origin + "/planner");
   await page.locator("[data-filter=done]").click();
   await page.locator("#task-search").fill("Nothing matches this search");
@@ -353,7 +395,8 @@ async function checkInteractions({ origin, openBrowser, login, otherEmail, other
   const form = page.locator("#task-form");
   await form.locator("[name=title]").fill("Parity <safe>");
   await form.locator("[name=subject]").fill("Workspace");
-  await form.locator("[name=type]").selectOption("Homework");
+  await form.getByRole("combobox", { name: "Assignment type" }).click();
+  await page.getByRole("option", { name: "Homework", exact: true }).click();
   await form.locator("[name=due]").fill("2026-12-10");
   const [created] = await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === "/api" && response.request().method() === "POST"),
@@ -474,7 +517,355 @@ async function checkInteractions({ origin, openBrowser, login, otherEmail, other
   await afterEntrance(page);
   assert.equal(await page.locator("#timer-display").textContent(), "25:00");
   assert.equal(await page.locator("#focus-total").textContent(), "0 min");
+  await checkSidebar(page);
+  await checkWorkspaceHeader(page, origin);
+  await checkAccountDropdown(page, origin);
+  await checkNotifications(page, origin);
+  await checkAssignmentDatePicker(page, origin);
   assert.deepEqual(errors.filter((error) => !error.includes("503")), []);
   await context.close();
   console.log("PASS: planner, calendar, focus, notifications, account dialog, plan display, tool adapter and browser errors.");
+}
+
+
+async function checkSidebar(page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const rail = page.locator(".study-sidebar-container");
+  const workspace = page.locator(".workspace-main");
+  const collapse = page.getByRole("button", { name: "Collapse workspace sidebar" });
+  const expand = page.getByRole("button", { name: "Expand workspace sidebar" });
+  await rail.waitFor();
+  assert.equal((await rail.boundingBox()).width, 240);
+  assert.equal((await workspace.boundingBox()).x, 240);
+  assert.equal(await rail.evaluate((node) => getComputedStyle(node).transitionDuration), "0.22s");
+  await collapse.click();
+  await page.waitForFunction(() => document.querySelector(".study-sidebar-container").getBoundingClientRect().width === 64);
+  assert.equal((await workspace.boundingBox()).x, 64);
+  const planner = page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Study planner" });
+  await planner.focus();
+  await page.getByRole("tooltip").filter({ hasText: "Study planner" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/planner");
+  assert.equal(await planner.getAttribute("aria-current"), "page");
+  await page.reload();
+  await expand.waitFor();
+  assert.equal((await rail.boundingBox()).width, 64);
+  await afterEntrance(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await rail.evaluate((node) => getComputedStyle(node).transitionDuration), "0s");
+  await expand.focus();
+  await page.keyboard.press("Enter");
+  assert.equal((await rail.boundingBox()).width, 240);
+  for (const width of [1024, 768]) {
+    await page.setViewportSize({ width, height: 600 });
+    assert.equal((await workspace.boundingBox()).x, 240);
+    assert.equal(await page.getByRole("navigation", { name: "Workspace" }).getByRole("link").count(), 5);
+    assert(await page.getByRole("button", { name: "Open account menu" }).isVisible());
+  }
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 480 });
+    const trigger = page.getByRole("button", { name: "Open workspace navigation" });
+    const drawer = page.getByRole("dialog", { name: "Workspace navigation" });
+    await trigger.waitFor();
+    assert.equal((await workspace.boundingBox()).x, 0);
+    await trigger.click();
+    await drawer.waitFor();
+    assert.equal(await drawer.getByRole("navigation", { name: "Workspace" }).getByRole("link").count(), 5);
+    const bounds = await drawer.boundingBox();
+    assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+    assert(await drawer.evaluate((node) => node.contains(document.activeElement)));
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Open workspace navigation");
+    await trigger.click();
+    const destination = width === 390 ? "Calendar" : "Focus session";
+    await drawer.getByRole("link", { name: destination, exact: true }).click();
+    await page.waitForURL(width === 390 ? "**/calendar" : "**/focus");
+    await drawer.waitFor({ state: "hidden" });
+    assert(await page.getByRole("button", { name: "Open account menu" }).isVisible());
+  }
+  console.log("PASS: sidebar width, cookie persistence, keyboard tooltip and navigation, active route, reduced motion, and mobile drawer at five widths.");
+}
+
+
+async function checkWorkspaceHeader(page, origin) {
+  await page.goto(origin + "/dashboard");
+  await page.keyboard.press("Escape");
+  await afterEntrance(page);
+  const header = page.locator(".workspace-header");
+  const breadcrumb = header.getByRole("navigation", { name: "Breadcrumb" });
+  const bell = header.getByRole("button", { name: "Notifications" });
+  const account = header.getByRole("button", { name: "Open account menu" });
+  const panel = page.locator("#notification-panel");
+  const menu = page.locator("#account-menu");
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    const mobile = width < 768;
+    await page.setViewportSize({ width, height: 520 });
+    await page.waitForFunction((height) => document.querySelector(".workspace-header").offsetHeight === height, mobile ? 56 : 64);
+    assert.equal(await header.evaluate((node) => getComputedStyle(node).paddingInlineStart), mobile ? "16px" : "24px");
+    assert.equal(await breadcrumb.locator('[aria-current="page"]').textContent(), "Dashboard");
+    assert.equal(await breadcrumb.getByText("My workspace").isVisible(), !mobile);
+    assert.equal(await header.getByText("Prototype", { exact: true }).isVisible(), !mobile);
+    await header.getByRole("button", { name: mobile ? "Open workspace navigation" : "Collapse workspace sidebar" }).waitFor();
+    assert.equal(await header.evaluate((node) => {
+      const edge = node.getBoundingClientRect();
+      const controls = [...node.querySelectorAll(".workspace-header-control")].map((control) => control.getBoundingClientRect());
+      return edge.right <= innerWidth && controls.every((rect, index) =>
+        rect.left >= edge.left && rect.right <= edge.right && (!index || controls[index - 1].right <= rect.left));
+    }), true, `Header controls fit at ${width}px`);
+
+    await page.evaluate(() => window.scrollTo({ top: 240, behavior: "instant" }));
+    await page.waitForFunction(() => scrollY > 0 && Math.abs(document.querySelector(".workspace-header").getBoundingClientRect().top) < 1);
+
+    await bell.focus();
+    await page.keyboard.press("Enter");
+    await panel.waitFor();
+    assert.equal(await panel.evaluate((node) => {
+      const { left, right } = node.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth;
+    }), true, `Notification panel fits at ${width}px`);
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.id === "notification-toggle");
+
+    await account.focus();
+    await page.keyboard.press("Enter");
+    await menu.waitFor();
+    assert(await menu.getByRole("menuitem", { name: "My profile" }).isVisible());
+    const mobileHeight = mobile ? 44 : 36;
+    assert((await menu.getByRole("menuitem", { name: "My profile" }).boundingBox()).height >= mobileHeight);
+    const bounds = await menu.boundingBox();
+    assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width, `Account menu fits at ${width}px`);
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.id === "account-menu-toggle");
+    assert.equal(await bell.evaluate((node) => getComputedStyle(node).transitionDuration), "0s");
+  }
+  console.log("PASS: sticky header, compact breadcrumbs, Prototype visibility, keyboard notifications and account access, reduced motion, and five viewport widths.");
+}
+
+
+async function checkAccountDropdown(page, origin) {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const trigger = page.getByRole("button", { name: "Open account menu" });
+  const menu = page.getByRole("menu", { name: "Open account menu" });
+  const profile = menu.getByRole("menuitem", { name: "My profile" });
+  await trigger.focus();
+  await page.keyboard.press("ArrowDown");
+  await menu.waitFor();
+  assert.equal(await menu.evaluate((element) => getComputedStyle(element).backdropFilter), "none");
+  assert.equal(await menu.evaluate((element) =>
+    element.getAnimations({ subtree: true }).some((animation) => animation.id === "animate-ui-stagger")), false);
+  await page.waitForFunction(() => document.activeElement?.getAttribute("href") === "/subscription");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("href") === "/profile");
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  await menu.waitFor();
+  await page.locator(".workspace-breadcrumb-current").click();
+  await menu.waitFor({ state: "hidden" });
+
+  await page.getByRole("button", { name: "Collapse workspace sidebar" }).click();
+  await trigger.click();
+  await menu.getByRole("menuitem", { name: "Subscription" }).click();
+  await page.waitForURL(origin + "/subscription");
+  await page.goBack();
+  await page.waitForURL(origin + "/dashboard");
+  await page.keyboard.press("Escape");
+  await afterEntrance(page);
+  await trigger.click();
+  await profile.click();
+  await page.waitForURL(origin + "/profile");
+  console.log("PASS: Animate UI account menu arrow keys, rapid reopen, outside dismissal, and account routes with the sidebar collapsed.");
+}
+
+
+async function checkNotifications(page, origin) {
+  const title = "A long fixture assignment title with enough words to span more than two lines on a narrow viewport";
+  let tasks = [{ ...sample(0), title, due: today }, ...items(8, (i) => sample(i + 1))];
+  const fixture = async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    await route.fulfill({ response, json: { ...snapshot, state: { tasks, sessions: [] } } });
+  };
+  const api = /\/api\?date=/;
+  await page.route(api, fixture);
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(origin + "/dashboard");
+  await page.keyboard.press("Escape");
+  await afterEntrance(page);
+  const bell = page.getByRole("button", { name: "Notifications" });
+  const panel = page.getByRole("dialog", { name: "Upcoming deadlines" });
+  const account = page.getByRole("button", { name: "Open account menu" });
+  const menu = page.getByRole("menu", { name: "Open account menu" });
+  await sectionReady();
+  await bell.focus();
+  await page.keyboard.press("Enter");
+  await panel.waitFor();
+  assert.equal(await panel.evaluate((node) => getComputedStyle(node).animationDuration), "0.18s");
+  await panel.getByText("9 assignments due in the next 7 days").waitFor();
+  const item = panel.getByRole("link", { name: new RegExp(title) });
+  assert.equal(await item.locator(".study-notifications-copy strong").evaluate((node) => getComputedStyle(node).webkitLineClamp), "2");
+  await item.getByText("Due today").waitFor();
+  const list = panel.locator(".study-notifications-body");
+  assert(await list.evaluate((node) => {
+    node.scrollTop = node.scrollHeight;
+    const scrolled = node.scrollTop > 0;
+    node.scrollTop = 0;
+    return scrolled;
+  }));
+  assert.equal(await bell.locator("#notification-count").textContent(), "9");
+  assert.equal(await panel.getByRole("link", { name: "See 1 more deadlines" }).getAttribute("href"), "/deadlines");
+  const bounds = await panel.boundingBox();
+  assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 400);
+  await page.waitForFunction(() => document.activeElement?.textContent === "View all");
+  await page.keyboard.press("Tab");
+  assert(await item.evaluate((node) => document.activeElement === node));
+  await page.keyboard.press("Escape");
+  const closing = page.locator('#notification-panel[data-state="closed"]');
+  assert.equal(await closing.evaluate((node) => getComputedStyle(node).animationDuration), "0.15s");
+  await panel.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.id === "notification-toggle");
+
+  await bell.click();
+  await panel.waitFor();
+  await account.click();
+  await menu.waitFor();
+  await panel.waitFor({ state: "hidden" });
+  await bell.click();
+  await panel.waitFor();
+  await menu.waitFor({ state: "hidden" });
+  await page.locator(".workspace-breadcrumb-current").click();
+  await panel.waitFor({ state: "hidden" });
+
+  await bell.click();
+  await item.click();
+  await page.waitForURL((url) => url.pathname === "/planner" && url.href.includes("task-0"));
+  await panel.waitFor({ state: "hidden" });
+
+  tasks = [];
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(origin + "/dashboard");
+  await page.keyboard.press("Escape");
+  await afterEntrance(page);
+  await sectionReady();
+  await bell.click();
+  await panel.getByText("0 assignments due in the next 7 days").waitFor();
+  await panel.getByText(/You are all caught up/).waitFor();
+  assert.equal(await panel.evaluate((node) => getComputedStyle(node).animationName), "none");
+  await panel.getByRole("link", { name: "View all" }).click();
+  await page.waitForURL(origin + "/deadlines");
+  await page.unroute(api, fixture);
+  console.log("PASS: notification motion, scroll, long titles, empty state, keyboard focus, navigation, and mutual dismissal with the account menu.");
+
+  async function sectionReady() {
+    await page.waitForFunction(() => document.querySelector("#active-stat")?.textContent !== "—");
+  }
+}
+
+
+async function checkAssignmentDatePicker(page, origin) {
+  await page.goto(origin + "/dashboard");
+  await page.keyboard.press("Escape");
+  await afterEntrance(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const add = page.locator(".page-heading [data-new-task]");
+  const dialog = page.locator(".assignment-create");
+  const due = dialog.locator('[name="due"]');
+  const picker = dialog.getByRole("button", { name: /^Open due date calendar/ });
+  const calendar = dialog.getByRole("dialog", { name: "Due date calendar" });
+  const localOffset = (offset) => page.evaluate((days) => {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map((value, index) => String(value).padStart(index ? 2 : 4, "0")).join("-");
+  }, offset);
+
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: width <= 390 ? 480 : 740 });
+    await add.click();
+    await dialog.waitFor();
+    await picker.click();
+    await calendar.getByRole("grid").waitFor();
+    const bounds = await calendar.boundingBox();
+    assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1
+      && bounds.y + bounds.height <= (width <= 390 ? 480 : 740) + 1, `Calendar fits at ${width}px`);
+    await page.keyboard.press("Escape");
+    await calendar.waitFor({ state: "hidden" });
+    assert(await dialog.evaluate((element) => element.open));
+    await page.waitForFunction(() => document.activeElement?.classList.contains("study-date-trigger"));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.hasAttribute("data-new-task"));
+  }
+
+  await add.click();
+  assert.deepEqual(await dialog.locator("form").evaluate((form) => {
+    const values = new FormData(form);
+    return [values.get("type"), values.get("priority")];
+  }), ["Research paper", "Medium"]);
+  const priority = dialog.getByRole("combobox", { name: "Priority" });
+  await priority.focus();
+  await page.keyboard.press("Enter");
+  const options = dialog.getByRole("listbox");
+  await options.waitFor();
+  await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Medium");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "High");
+  await page.keyboard.press("Enter");
+  await options.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
+  assert.equal(await dialog.locator("form").evaluate((form) => new FormData(form).get("priority")), "High");
+
+  const title = dialog.getByLabel("Assignment title");
+  await title.focus();
+  assert.equal(await dialog.locator(".auth-control label").first().evaluate((label) => label.tagName), "LABEL");
+  await title.fill(" ");
+  await dialog.getByLabel("Subject", { exact: true }).fill("Coursework");
+  await dialog.getByRole("button", { name: "Create study plan" }).click();
+  await dialog.getByRole("alert").getByText("Please enter a title and subject.").waitFor();
+  assert.equal(await title.getAttribute("aria-describedby"), "form-error");
+  await title.fill("Date validation fixture");
+  await due.fill("");
+  await dialog.getByRole("button", { name: "Create study plan" }).click();
+  assert(await due.evaluate((element) => element.validity.valueMissing));
+  for (const [label, offset] of [["Today", 0], ["Tomorrow", 1], ["In 1 week", 7]]) {
+    await picker.click();
+    await calendar.getByRole("button", { name: label, exact: true }).click();
+    await calendar.waitFor({ state: "hidden" });
+    assert.equal(await due.inputValue(), await localOffset(offset));
+  }
+  await picker.click();
+  const month = calendar.getByRole("combobox", { name: /month/i });
+  await month.selectOption("0");
+  const year = calendar.getByRole("combobox", { name: /year/i });
+  await year.selectOption("2027");
+  const day = calendar.getByRole("button", { name: /January 12th,? 2027/i });
+  await day.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await calendar.waitFor({ state: "hidden" });
+  assert.equal(await due.inputValue(), "2027-01-13");
+  await picker.click();
+  await calendar.getByRole("grid").waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.hasAttribute("data-new-task"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await add.click();
+  await picker.click();
+  await calendar.getByRole("grid").waitFor();
+  assert.equal(await calendar.evaluate((element) => getComputedStyle(element).animationName), "none");
+  await page.keyboard.press("Escape");
+  await calendar.waitFor({ state: "hidden" });
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+  console.log("PASS: assignment floating labels, validation, date presets, keyboard day selection, month/year navigation, nested Escape and focus, reduced motion, and five viewports.");
 }

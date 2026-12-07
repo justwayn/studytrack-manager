@@ -1,4 +1,5 @@
 import { Planner } from "@/components/workspace/planner";
+import "@/styles/workspace-planner.css";
 
 export const metadata = { title: "Study planner — StudyTrack Manager" };
 

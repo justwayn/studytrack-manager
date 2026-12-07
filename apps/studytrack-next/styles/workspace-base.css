@@ -240,16 +240,6 @@
   }
 }
 
-.legacy-app .page-loader {
-  pointer-events: none !important;
-}
-
-html:has(.legacy-app .entrance-lock),
-html:has(.legacy-app .entrance-lock) body {
-  overflow: hidden;
-  height: 100%;
-  overscroll-behavior: none;
-}
 .account-menu .account-menu-logout {
   text-align: left;
   width: 100%;
@@ -263,4 +253,77 @@ html:has(.legacy-app .entrance-lock) body {
 .account-menu .account-menu-logout:hover,
 .account-menu .account-menu-logout:focus-visible {
   color: var(--mint);
+}
+
+/* Keep dismissal native while the visual transition leaves the top layer. */
+#logout-dialog {
+  --dialog-enter: 200ms;
+  --dialog-exit: 150ms;
+  --dialog-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dialog-offset: translateY(8px) scale(0.96);
+}
+
+#logout-dialog::backdrop {
+  background: rgb(2 6 8 / 46%);
+  backdrop-filter: blur(3px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (overlay: auto) and (transition-behavior: allow-discrete) {
+    #logout-dialog {
+      opacity: 0;
+      transform: var(--dialog-offset);
+      transition: opacity var(--dialog-exit) var(--dialog-ease),
+        transform var(--dialog-exit) var(--dialog-ease),
+        display var(--dialog-exit) allow-discrete,
+        overlay var(--dialog-exit) allow-discrete;
+    }
+
+    #logout-dialog::backdrop {
+      opacity: 0;
+      transition: opacity var(--dialog-exit) var(--dialog-ease),
+        display var(--dialog-exit) allow-discrete,
+        overlay var(--dialog-exit) allow-discrete;
+    }
+
+    #logout-dialog:not([open]),
+    #logout-dialog:not([open])::backdrop { pointer-events: none; }
+
+    #logout-dialog[open],
+    #logout-dialog[open]::backdrop {
+      opacity: 1;
+      transition-duration: var(--dialog-enter);
+    }
+
+    #logout-dialog[open] { transform: none; }
+
+    @starting-style {
+      #logout-dialog[open] {
+        opacity: 0;
+        transform: var(--dialog-offset);
+      }
+
+      #logout-dialog[open]::backdrop { opacity: 0; }
+    }
+  }
+}
+
+:is(.study-planner, .study-deadlines) .filter-tabs {
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--stm-workspace-border);
+  border-radius: 24px;
+  background: var(--stm-workspace-surface);
+}
+:is(.study-planner, .study-deadlines) .filter-tabs button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: var(--stm-workspace-secondary);
+  white-space: nowrap;
+}
+:is(.study-planner, .study-deadlines) .filter-tabs button.active {
+  background: var(--stm-workspace-accent);
+  color: #111b1c;
 }

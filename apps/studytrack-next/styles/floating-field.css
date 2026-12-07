@@ -1,0 +1,21 @@
+.auth-control { position: relative; }
+:is(.auth-card.auth-panel, .assignment-form, .profile-editor) .auth-control label {
+  position: absolute;
+  inset-inline-start: var(--floating-inset, var(--auth-gap));
+  top: 50%;
+  display: block;
+  translate: 0 -50%;
+  color: var(--floating-label, var(--auth-label));
+  font-size: 14px;
+  cursor: text;
+  transition: top var(--floating-motion, var(--auth-motion)), inset-inline-start var(--floating-motion, var(--auth-motion)),
+    font-size var(--floating-motion, var(--auth-motion)), color var(--floating-motion, var(--auth-motion)), background-color var(--floating-motion, var(--auth-motion));
+}
+:is(.auth-card.auth-panel, .assignment-form, .profile-editor) .auth-control input:is(:focus, :not(:placeholder-shown), :autofill, :-webkit-autofill) + label {
+  top: 0;
+  inset-inline-start: 12px;
+  padding-inline: 4px;
+  font-size: 12px;
+  background: var(--floating-surface, var(--auth-label-surface));
+  border-radius: 4px;
+}

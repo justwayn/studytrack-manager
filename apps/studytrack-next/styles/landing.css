@@ -1,0 +1,252 @@
+/* Keep landing refinements local to this route and build on the shared palette. */
+.landing-page {
+  --landing-gutter: 40px;
+  --landing-section: 64px;
+  --landing-card: 24px;
+  --landing-header: 96px;
+  --landing-wide: 1220px;
+  --landing-preview: 912px;
+  --landing-reading: 736px;
+  --landing-gap: 24px;
+  --landing-stack: 16px;
+  --landing-tight: 8px;
+  --landing-secondary: #b9c2c5;
+}
+
+.landing-page :is(.site-header, .section, .footer) {
+  max-width: var(--landing-wide);
+  padding-inline: var(--landing-gutter);
+}
+
+.landing-page .site-header { height: var(--landing-header); }
+.landing-page :is(.main-nav, .header-actions) { gap: var(--landing-gap); }
+
+.landing-page .hero {
+  margin-block-start: calc(-1 * var(--landing-header));
+  height: auto;
+  min-height: min(800px, 100svh);
+  padding: calc(var(--landing-header) + 64px) var(--landing-gutter) 48px;
+}
+
+.landing-page .landing-icon {
+  width: var(--landing-icon-size, 20px);
+  height: var(--landing-icon-size, 20px);
+  flex: none;
+  vertical-align: middle;
+}
+
+.landing-page .asset-float { --landing-icon-size: 36px; }
+.landing-page .float-eth { --landing-icon-size: 30px; }
+.landing-page .menu-toggle { --landing-icon-size: 24px; }
+.landing-page :is(.hero-buttons .btn, .task-check, .back-to-top) {
+  --landing-icon-size: 16px;
+}
+.landing-page :is(.market-names > span, .back-to-top) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--landing-tight);
+}
+
+.landing-page .hero-badge {
+  padding: var(--landing-tight) var(--landing-stack);
+  margin-block-end: var(--landing-gap);
+}
+
+.landing-page .hero h1 { margin-block-end: var(--landing-gap); }
+.landing-page .hero p { margin-block-end: var(--landing-gap); }
+.landing-page .hero-buttons { gap: var(--landing-stack); }
+.landing-page .hero-note { margin-block-start: var(--landing-stack); }
+.landing-page .market-strip { margin-block-start: 64px; }
+.landing-page .market-names {
+  gap: var(--landing-stack) 32px;
+  margin-block-start: var(--landing-stack);
+}
+
+.landing-page .section {
+  padding-block: var(--landing-section) 0;
+}
+
+.landing-page .section-head { margin-block-end: 32px; }
+.landing-page :is(.section, .closing-section) h2 {
+  margin-block: var(--landing-stack) 0;
+}
+
+.landing-page .section-head p { margin-block: var(--landing-stack) 0; }
+
+.landing-page :is(.hero p, .hero-note, .market-label, .section-head p, .preview-value > span,
+  .preview-stats span, .feature-number, .feature-card p, .watch-visual small,
+  .steps article > span, .steps p, .faq-list p, .footer) {
+  color: var(--landing-secondary);
+}
+
+.landing-page .preview-window { max-width: var(--landing-preview); }
+.landing-page .preview-top {
+  padding-inline: var(--landing-card);
+  gap: var(--landing-tight);
+}
+.landing-page .preview-content { padding: var(--landing-card); }
+.landing-page .preview-stats {
+  gap: var(--landing-stack);
+  padding-block-start: var(--landing-stack);
+}
+.landing-page .preview-stats > div { gap: var(--landing-tight); }
+.landing-page .preview-caption { padding: var(--landing-stack); }
+
+.landing-page .feature-grid { gap: var(--landing-stack); }
+.landing-page .feature-card {
+  min-width: 0;
+  padding: var(--landing-card);
+}
+.landing-page .feature-card h3 { margin: var(--landing-stack) 0 var(--landing-tight); }
+.landing-page .feature-card p { margin: 0; }
+.landing-page .watch-visual { gap: var(--landing-stack); }
+.landing-page .watch-visual > div { gap: var(--landing-tight); }
+
+.landing-page .steps-section {
+  gap: 48px;
+  align-items: start;
+}
+.landing-page .steps-section .btn { margin-block-start: var(--landing-gap); }
+.landing-page .steps article {
+  gap: var(--landing-stack);
+  padding-block: var(--landing-stack);
+}
+.landing-page .steps article:first-child { padding-block-start: 0; }
+.landing-page .steps h3 { margin-block-end: var(--landing-tight); }
+
+.landing-page .faq-list { max-width: var(--landing-reading); }
+.landing-page .faq-list summary {
+  gap: var(--landing-stack);
+  padding-block: var(--landing-stack);
+}
+.landing-page .faq-list summary .landing-icon { color: #90acb0; }
+.landing-page .faq-list details[open] summary .landing-icon { transform: rotate(45deg); }
+.landing-page .faq-list p {
+  margin: 0 0 var(--landing-stack);
+  padding-inline-end: var(--landing-gap);
+}
+
+.landing-page .closing-section {
+  padding: var(--landing-section) var(--landing-gutter);
+}
+.landing-page .closing-section .btn { margin-block-start: var(--landing-gap); }
+.landing-page .footer {
+  padding-block: var(--landing-gap);
+  gap: var(--landing-stack);
+}
+
+@media (max-width: 1080px) {
+  .landing-page {
+    --landing-gutter: 32px;
+    --landing-header: 80px;
+  }
+
+  .landing-page .menu-toggle { display: block; }
+  .landing-page .main-nav {
+    display: none;
+    position: absolute;
+    inset: calc(var(--landing-header) - var(--landing-tight)) var(--landing-gutter) auto;
+    flex-direction: column;
+    gap: var(--landing-tight);
+    padding: var(--landing-stack);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+  .landing-page .main-nav.open { display: flex; }
+  .landing-page .main-nav a { padding: var(--landing-tight); }
+
+  .landing-page .preview-stats > div { flex-direction: column; }
+}
+
+@media (max-width: 860px) {
+  .landing-page { --landing-section: 48px; }
+  .landing-page .feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: var(--landing-reading);
+    margin-inline: auto;
+  }
+  .landing-page :is(.allocation-mini, .insight-visual, .watch-visual) {
+    max-width: 272px;
+    margin-inline: auto;
+  }
+  .landing-page .steps-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--landing-gap);
+  }
+}
+
+@media (max-width: 700px) {
+  .landing-page {
+    --landing-gutter: 16px;
+    --landing-card: 16px;
+  }
+
+  .landing-page .header-actions { gap: var(--landing-tight); }
+  .landing-page .hero {
+    padding-block-start: calc(var(--landing-header) + 72px);
+    padding-block-end: 32px;
+  }
+  .landing-page .hero h1 { font-size: clamp(34px, 8vw, 43px); }
+  .landing-page .hero-buttons {
+    flex-wrap: wrap;
+    gap: var(--landing-tight);
+  }
+  .landing-page .hero-buttons .btn { padding-inline: var(--landing-stack); }
+  .landing-page .market-strip { margin-block-start: 72px; }
+  .landing-page .market-names { gap: var(--landing-tight) var(--landing-stack); }
+  .landing-page .market-names { --landing-icon-size: 16px; }
+  .landing-page .market-names > span { gap: 4px; }
+  .landing-page .market-names > span:last-child { display: none; }
+  .landing-page .asset-float { --landing-icon-size: 24px; }
+  .landing-page .float-eth { --landing-icon-size: 20px; }
+  .landing-page .section-head { margin-block-end: var(--landing-gap); }
+  .landing-page .preview-stats { gap: var(--landing-tight); }
+}
+
+@media (max-width: 360px) {
+  .landing-page .site-header .brand { font-size: 20px; }
+  .landing-page .site-header .brand-logo { width: 40px; height: 40px; }
+  .landing-page .site-header .btn { padding-inline: var(--landing-tight); }
+  .landing-page .preview-stats { grid-template-columns: minmax(0, 1fr); }
+  .landing-page .preview-stats > div { flex-direction: row; }
+}
+
+/* The native dialog owns its scroll area, including wheel and touch input. */
+html:has(.landing-page #demo-dialog[open]) { overflow: hidden; }
+.landing-page #demo-dialog { overscroll-behavior: contain; }
+
+/* Avoid hiding a keyboard target while its entrance is pending. */
+.landing-page.js-motion .reveal:focus-within {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-page {
+    --landing-motion: 180ms ease-out;
+  }
+
+  .landing-page.js-motion .reveal {
+    transition: opacity 420ms ease-out, transform 420ms ease-out;
+  }
+
+  .landing-page .faq-list summary .landing-icon,
+  .landing-page .main-nav a { transition: color var(--landing-motion), transform var(--landing-motion); }
+
+  .landing-page .btn {
+    transition: transform var(--landing-motion), background-color var(--landing-motion),
+      box-shadow var(--landing-motion);
+  }
+
+  @supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+    .landing-page .faq-list details::details-content {
+      interpolate-size: allow-keywords;
+      height: 0;
+      overflow: clip;
+      transition: height var(--landing-motion), content-visibility var(--landing-motion) allow-discrete;
+    }
+
+    .landing-page .faq-list details[open]::details-content { height: auto; }
+  }
+}
