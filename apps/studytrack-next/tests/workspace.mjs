@@ -195,9 +195,19 @@ async function checkQuotaControls({ origin, openBrowser, login, otherEmail, othe
   const button = page.locator(".page-heading [data-new-task]");
   const notice = page.locator("#assignment-quota-notice");
   const card = (id) => page.locator("#task-task-" + id);
+  const all = page.locator("[data-filter=all]");
+  async function expandCard(id) {
+    const trigger = card(id).locator(".planner-expand");
+    await trigger.waitFor();
+    if (await trigger.getAttribute("aria-expanded") === "false") await trigger.click();
+    await card(id).locator(".planner-checklist").waitFor();
+  }
+
   await notice.waitFor();
   assert(await button.isDisabled());
-  await card(0).getByRole("button", { name: "Complete Review" }).click();
+  await all.click();
+  await expandCard(0);
+  await card(0).getByRole("checkbox", { name: "Complete Review", exact: true }).click();
   await notice.waitFor({ state: "detached" });
   assert(await button.isEnabled());
   assert.equal(await card(0).getByRole("progressbar").getAttribute("aria-valuenow"), "100");
@@ -211,12 +221,16 @@ async function checkQuotaControls({ origin, openBrowser, login, otherEmail, othe
   await page.locator("#save-task").click();
   await notice.waitFor();
   assert(await button.isDisabled());
+  await all.click();
+  await expandCard(0);
   assert(await card(0).getByRole("button", { name: "Reopen assignment" }).isDisabled());
-  assert(await card(0).getByRole("button", { name: "Reopen Review" }).isDisabled());
+  assert(await card(0).getByRole("checkbox", { name: "Reopen Review", exact: true }).isDisabled());
   const remove = async (id) => {
-    await card(id).getByRole("button", { name: /Edit Boundary task/i }).click();
-    await page.getByRole("button", { name: "Delete assignment", exact: true }).click();
-    await page.getByRole("button", { name: "Confirm deletion" }).click();
+    await card(id).getByRole("button", { name: /Actions for Boundary task/i }).click();
+    await page.getByRole("menuitem", { name: "Edit assignment", exact: true }).click();
+    await page.locator("#task-dialog").getByRole("button", { name: "Delete assignment", exact: true }).click();
+    await page.getByRole("dialog", { name: "Delete assignment?", exact: true })
+      .getByRole("button", { name: "Delete assignment", exact: true }).click();
     await card(id).waitFor({ state: "detached" });
   };
   await remove(1);
@@ -229,10 +243,15 @@ async function checkQuotaControls({ origin, openBrowser, login, otherEmail, othe
   assert.equal(await page.locator("#nav-task-count").textContent(), "9");
 
   // Legacy records with empty checklists still support completion.
+  await expandCard(2);
   await card(2).getByRole("button", { name: "Mark all done" }).click();
+  await card(2).getByText("Completed", { exact: true }).waitFor();
+  await expandCard(2);
   await card(2).getByRole("button", { name: "Reopen assignment" }).waitFor();
   assert.equal(await page.locator("#nav-task-count").textContent(), "8");
   await page.reload();
+  await all.click();
+  await expandCard(2);
   await card(2).getByRole("button", { name: "Reopen assignment" }).waitFor();
   assert.equal(await page.locator("#nav-task-count").textContent(), "8");
   await harness.context.close();
@@ -406,40 +425,55 @@ async function checkInteractions({ origin, openBrowser, login, otherEmail, other
   const task = page.locator(".assignment-card").filter({ hasText: "Parity <safe>" });
   await task.waitFor();
   assert.equal(await page.locator("#task-search").inputValue(), "");
-  assert.equal(await task.locator(".assignment-step").count(), 4);
+  const expand = task.getByRole("button", { name: "Expand Parity <safe>", exact: true });
+  async function expandTask() {
+    if (await expand.isVisible()) await expand.click();
+    await task.locator(".planner-checklist").waitFor();
+  }
+  const checkedStep = task.locator("[data-step][aria-checked=true]");
+  await expandTask();
+  assert.equal(await task.getByRole("checkbox").count(), 4);
   assert.equal(await task.locator("safe").count(), 0);
-  await task.locator("[data-step]").first().click();
-  await task.locator("[data-step][aria-pressed=true]").waitFor();
-  await task.getByRole("button", { name: "Edit Parity <safe>" }).click();
+  await task.getByRole("checkbox").first().click();
+  await checkedStep.waitFor();
+  await task.getByRole("button", { name: "Actions for Parity <safe>", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit assignment", exact: true }).click();
   await form.locator("[name=due]").fill("2026-12-11");
   await form.locator("[name=notes]").fill("Persistent note");
   await form.locator("#save-task").click();
   await task.getByText("Persistent note").waitFor();
-  assert.equal(await task.locator("[data-step][aria-pressed=true]").count(), 1);
+  assert.equal(await checkedStep.count(), 1);
+  await task.getByRole("button", { name: "Add step", exact: true }).click();
   await task.locator("[name=step]").fill("Extra practice");
   await task.getByRole("button", { name: "Add", exact: true }).click();
   await task.getByText("Extra practice").waitFor();
   await task.locator("[data-schedule]").click();
   await page.locator("#toast").getByText("Remaining steps rescheduled.").waitFor();
   await task.locator("[data-complete]").click();
-  await task.getByRole("button", { name: "Reopen assignment" }).waitFor();
+  await task.waitFor({ state: "detached" });
   await page.locator("[data-filter=done]").click();
+  await task.waitFor();
   assert.equal(await page.locator(".assignment-card").count(), 1);
-  await task.locator("[data-complete]").click();
-  await page.getByText("Your next small win is waiting.").waitFor();
+  await expandTask();
+  await task.getByRole("button", { name: "Reopen assignment", exact: true }).click();
+  await page.getByText("No completed assignments yet.", { exact: true }).waitFor();
   await page.locator("[data-filter=all]").click();
   await page.locator("#task-search").fill("wrong subject");
-  await page.getByText("No matching assignments.").waitFor();
-  await page.locator("#task-search").fill("");
-  await page.locator("#task-sort").selectOption("name");
+  await page.getByText("No matching assignments", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Clear search", exact: true }).click();
+  assert.equal(await page.locator("#task-search").inputValue(), "");
+  await page.getByRole("combobox", { name: "Sort assignments", exact: true }).click();
+  await page.getByRole("option", { name: "Name", exact: true }).click();
   await page.reload();
+  await task.waitFor();
+  await expandTask();
   await task.getByText("Persistent note").waitFor();
   await page.waitForFunction(() => window.fixtureTools.has("set_study_step_completed"));
   await page.evaluate(async () => {
     const task = window.fixtureTools.get("get_study_plan")({}).tasks.find((item) => item.title === "Parity <safe>");
     await window.fixtureTools.get("set_study_step_completed")({ taskId: task.id, stepId: task.steps[0].id, completed: true });
   });
-  await task.locator("[data-step][aria-pressed=true]").waitFor();
+  await checkedStep.waitFor();
   await page.locator(".sidebar a.profile").click();
   await page.waitForURL(origin + "/profile");
   await page.waitForFunction(() => window.fixtureTools.size === 0);
@@ -456,7 +490,7 @@ async function checkInteractions({ origin, openBrowser, login, otherEmail, other
   await task.getByText("Persistent note").waitFor();
 
   await page.goto(origin + "/deadlines");
-  await page.locator("#deadline-upcoming").getByText("Parity <safe>").waitFor();
+  await page.locator(".deadline-card").getByRole("heading", { name: "Parity <safe>", exact: true }).waitFor();
   await page.goto(origin + "/focus");
   await afterEntrance(page);
   await page.locator("[data-custom-toggle]").click();

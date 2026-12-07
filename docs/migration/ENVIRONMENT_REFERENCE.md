@@ -8,7 +8,7 @@ Keep values in the app's Git-ignored `.env` or an approved deployment secret sto
 | `APP_URL` | Canonical origin with scheme, host and optional port. Use the exact browser origin and HTTPS outside loopback. |
 | `AUTH_SECRET` | 32 random bytes expressed as 64 hex characters. Required together with the database group. Share securely across instances. Rotating it invalidates existing OTP and rate-key digests. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | MySQL host, port, and existing schema name. The isolated launcher sets these automatically for the fixture. |
-| `DB_USER`, `DB_PASSWORD` | Runtime credentials with only required DML privileges. Schema installation uses a separate administrator. Remote connections require validated TLS with host verification. |
+| `DB_USER`, `DB_PASSWORD` | Next.js requires a non-empty runtime password. Grant only required DML privileges. Schema installation uses a separate administrator. Remote connections require validated TLS with host verification. |
 | `DB_SOCKET_PATH` | Optional absolute private Unix socket. Local development uses a socket with TCP disabled. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Web application OAuth client credentials. The client ID is part of the public authorization request. The secret stays on the server. |
 | `GOOGLE_REDIRECT_URI` | Must exactly match `APP_URL` plus `/google-callback`, including port. |

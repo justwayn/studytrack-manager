@@ -10,6 +10,8 @@ npm run build:local
 npm run dev:local
 ```
 
+Use `build:local` for a production build without deployment settings. Plain `npm run build` validates the supplied environment. It rejects a legacy PHP configuration with a blank database password. See the [local build guide](../../docs/migration/LOCAL_DEVELOPMENT.md#production-build-for-local-verification).
+
 The local development and production-start commands bind to loopback. With integration settings empty, the app shell is available and identity routes cannot sign users in. For an approved disposable database, set the optional groups shown in `.env.example`, use a 32-byte random secret encoded as 64 hex characters, and set `APP_URL` to the browser's exact origin. Run the proposed [identity SQL](sql/identity.sql) only against that fixture or a separately authorized target with the legacy `users` table. Configure SMTP to exercise registration, email verification and reset. Host-level HTTPS, operational cleanup and real provider validation are deployment gates.
 
 The PHP application and checked-in browser-local demo retain their original entry points. This app exposes the protected dashboard, planner, focus, deadlines, calendar, pricing and account workflows. Checkout and subscription reconciliation are available with a configured Stripe sandbox. Google sign-in is available with a valid development OAuth client. Run the root Next.js commands using the [local development guide](../../docs/migration/LOCAL_DEVELOPMENT.md) and [provider setup](../../docs/migration/EXTERNAL_INTEGRATIONS.md).

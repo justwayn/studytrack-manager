@@ -32,6 +32,7 @@ test("hosted mode requires providers and leaves billing disabled", () => {
   assert.throws(() => readServerConfig({ ...hosted, STUDYTRACK_LOCAL_DEVELOPMENT: "1" }), /development launcher/);
   assert.throws(() => readServerConfig({ NODE_ENV: "production", STUDYTRACK_LOCAL_DEVELOPMENT: "1" }), /development launcher/);
   assert.throws(() => readServerConfig({ ...hosted, NODE_TLS_REJECT_UNAUTHORIZED: "0" }), /TLS verification/);
+  assert.throws(() => readServerConfig({ ...hosted, DB_PASSWORD: "" }), /database\): DB_PASSWORD/);
   assert.throws(() => readServerConfig({ ...hosted, DB_SOCKET_PATH: "/private/tmp/studytrack.sock" }), /remote MySQL/);
   assert.throws(() => readServerConfig({ ...hosted, DB_HOST: "localhost." }), /remote MySQL/);
   assert.throws(() => readServerConfig({ ...hosted, DB_HOST: "192.0.2.7" }), /remote MySQL/);

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       <body>
         {/* eslint-disable-next-line @next/next/no-css-tags -- Keep legacy CSS at its original asset URL and cascade position. */}
         <link rel="stylesheet" href="/assets/style.css" precedence="legacy" />

@@ -29,4 +29,11 @@ Suite sources are in [tests/](../apps/studytrack-next/tests/). Coverage includes
 
 ## Evidence status
 
-Historical local production suites, settled Chromium, and owner-reported Google/Gmail acceptance are recorded in the [Phase 7 audit](migration/PHASE_7_AUDIT.md) and [Free MVP checkpoint](migration/MVP_RELEASE_READINESS.md). They predate the latest UI changes. Current UI regression and manual acceptance, hosted/provider acceptance, and current performance measurements remain pending. No application checks ran for this documentation pass.
+### Post-merge stabilization
+
+- The isolated Next.js production build compiled the merged routes, CSS, and components. Lint, typecheck, and the hosted-config test passed. The hosted-config test confirms that a blank database password is rejected.
+- Identity, Google, and billing regressions passed with disposable MySQL 8.4.11 and PHP 8.4.1 fixtures, headless Chromium, and local provider transports. The Profile checks cover the approved heading, saved-name escaping, client/server photo validation, preview, and owner-only retrieval.
+- The workspace suite passed on a separate rerun after updating Planner assertions for the current checkbox, action menu, filters, and collapsed checklists. It covered quota boundaries, concurrent last-slot saves, load failure and Retry, calendar and focus, and keyboard date-picker behavior across five viewport widths including 320 px.
+- In a disposable development fixture at 1440 and 390 px, Chromium navigated from Landing and through the workspace into Focus, selected an assignment, and exercised pause and reset. Neither the Fragment style warning nor the smooth-scroll navigation warning appeared on that path. Landing retained smooth scrolling with normal motion settings and the workspace used native scrolling.
+
+Hosted deployment, live provider acceptance for this revision, and the separate historical Phase 7 audit were outside this run. Earlier evidence remains in the [Phase 7 audit](migration/PHASE_7_AUDIT.md) and [Free MVP checkpoint](migration/MVP_RELEASE_READINESS.md).

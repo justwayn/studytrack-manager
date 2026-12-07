@@ -332,19 +332,30 @@ async function checkLegacyAndProfile(origin) {
 
   await at(harness, "/profile?user_id=2");
   await page.getByText(legacyEmail).waitFor();
-  assert.equal(await page.locator("h1").textContent(), "Baseline Student");
+  await page.getByRole("heading", { name: "My profile.", exact: true }).waitFor();
+  assert.equal(await page.locator(".profile-saved-name").textContent(), "Baseline Student");
   await fill(page, "first_name", "<b>Literal</b>");
   await page.locator('input[type="file"]').setInputFiles({
     name: "fixture.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+  });
+  await page.getByRole("alert").filter({ hasText: "Choose a valid JPG" }).waitFor();
+  assert.equal(await page.locator('input[type="file"]').evaluate((input) => input.files.length), 0);
+
+  // Assign the file without dispatching change to exercise server validation independently.
+  await page.locator('input[type="file"]').evaluate((input) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg"/>'], "fixture.svg", { type: "image/svg+xml" }));
+    input.files = transfer.files;
   });
   await button(page, "Save profile").click();
   await page.waitForURL(origin + "/profile?notice=avatar");
   await fill(page, "first_name", "<b>Literal</b>");
   await page.locator('input[type="file"]').setInputFiles(avatarSource);
+  await page.getByText("Unsaved preview", { exact: true }).waitFor();
   await button(page, "Save profile").click();
   await page.waitForURL(origin + "/profile?notice=saved");
-  assert.equal(await page.locator("h1").textContent(), "<b>Literal</b> Student");
-  assert.equal(await page.locator("h1 b").count(), 0);
+  assert.equal(await page.locator(".profile-saved-name").textContent(), "<b>Literal</b> Student");
+  assert.equal(await page.locator(".profile-saved-name b").count(), 0);
   const avatar = await context.request.get(origin + "/profile/avatar?user_id=2");
   assert.equal(avatar.status(), 200);
   assert.equal(avatar.headers()["content-type"], "image/png");

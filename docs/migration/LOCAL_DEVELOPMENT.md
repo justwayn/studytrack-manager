@@ -29,6 +29,10 @@ Stop the dev server with Ctrl-C. The launcher stops Next.js and allows its MySQL
 
 On startup, check the selected MySQL version and binary path in the terminal. If the server fails to start, inspect the reported socket error and the private `apps/studytrack-next/.studytrack-dev/mysql.log` file. A missing runtime, an incompatible server version, and a previously initialized data directory require different fixes. Preserve the fixture and its credential files while diagnosing startup errors. Use a shorter checkout path if the OS rejects the Unix socket path.
 
+## Production build for local verification
+
+Run `npm --prefix apps/studytrack-next run build:local` from the repository root. It runs the production Next.js build with integrations blanked by the existing fixture wrapper. A plain app-level `npm run build` loads deployment settings and validates a populated environment. A legacy local PHP configuration with blank `DB_PASSWORD` does not satisfy the Next.js database and identity contract. Keep it separate from Next.js runtime settings. The developer launcher supplies a generated password for its private socket fixture. Use plain `npm run build` with complete approved settings for a configured deployment.
+
 ## Repeatable verification
 
 The automated suite uses the same installed binaries as development. Each suite creates its own temporary data directory, database and private socket with MySQL networking disabled. It verifies the data directory and socket before seeding, supplies isolated provider settings in place of the private `.env` values and removes the disposable fixture on completion. The persistent development database is separate. Install OpenSSL or LibreSSL and the Playwright Chromium headless shell.
