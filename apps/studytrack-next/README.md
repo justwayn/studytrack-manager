@@ -14,6 +14,12 @@ The local development and production-start commands bind to loopback. With integ
 
 The PHP application and checked-in browser-local demo retain their original entry points. This app exposes the protected dashboard, planner, focus, deadlines, calendar, pricing and account workflows. Checkout and subscription reconciliation are available with a configured Stripe sandbox. Google sign-in is available with a valid development OAuth client. Run the root Next.js commands using the [local development guide](../../docs/migration/LOCAL_DEVELOPMENT.md) and [provider setup](../../docs/migration/EXTERNAL_INTEGRATIONS.md).
 
+## shadcn/ui
+
+The component sources live in `ui/` and are available through imports such as `@/ui/button`. The registry and aliases are configured in `components.json`. Run `npm exec -- shadcn add <component>` from this directory to add another component.
+
+When adopting the components, import `@/styles/shadcn.css` in the layout that introduces them. If the consuming routes use their own Tailwind utilities, include their source paths in the stylesheet’s `@source` declarations as needed. Wrap the relevant subtree in `TooltipProvider` for tooltips and mount a `Toaster` for Sonner notifications. The stylesheet uses the existing dark palette and omits Tailwind Preflight.
+
 ## Identity fixture
 
 `npm run test:identity` launches its own temporary MySQL instance with networking disabled, creates a disposable schema from the PHP bootstrap, then starts a TLS SMTP catcher, production Next server and Chromium. It removes its instance after execution. The launcher discovers the installed PHP and MySQL binaries automatically. See the [local development guide](../../docs/migration/LOCAL_DEVELOPMENT.md) for prerequisites, then run:
