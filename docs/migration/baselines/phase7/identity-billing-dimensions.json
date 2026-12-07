@@ -1,0 +1,122 @@
+[
+  {
+    "view": "login",
+    "viewport": 1440,
+    "php": [
+      1440,
+      900
+    ],
+    "next": [
+      1440,
+      900
+    ]
+  },
+  {
+    "view": "login",
+    "viewport": 390,
+    "php": [
+      390,
+      900
+    ],
+    "next": [
+      390,
+      900
+    ]
+  },
+  {
+    "view": "billing-success",
+    "viewport": 1440,
+    "php": [
+      1440,
+      900
+    ],
+    "next": [
+      1440,
+      900
+    ]
+  },
+  {
+    "view": "billing-success",
+    "viewport": 1024,
+    "php": [
+      1024,
+      900
+    ],
+    "next": [
+      1024,
+      900
+    ]
+  },
+  {
+    "view": "billing-success",
+    "viewport": 768,
+    "php": [
+      768,
+      900
+    ],
+    "next": [
+      768,
+      900
+    ]
+  },
+  {
+    "view": "billing-success",
+    "viewport": 390,
+    "php": [
+      390,
+      900
+    ],
+    "next": [
+      390,
+      900
+    ]
+  },
+  {
+    "view": "subscription",
+    "viewport": 1440,
+    "php": [
+      1440,
+      1109
+    ],
+    "next": [
+      1440,
+      1183
+    ]
+  },
+  {
+    "view": "subscription",
+    "viewport": 1024,
+    "php": [
+      1024,
+      1094
+    ],
+    "next": [
+      1024,
+      1168
+    ]
+  },
+  {
+    "view": "subscription",
+    "viewport": 768,
+    "php": [
+      768,
+      2153
+    ],
+    "next": [
+      768,
+      2227
+    ]
+  },
+  {
+    "view": "subscription",
+    "viewport": 390,
+    "php": [
+      399,
+      2231
+    ],
+    "next": [
+      399,
+      2309
+    ]
+  }
+]

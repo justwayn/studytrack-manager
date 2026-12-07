@@ -4,7 +4,12 @@
   "scripts": {
     "build:css": "tailwindcss -i ./src/tailwind.css -o ./public/assets/tailwind.css --minify",
     "build": "npm run build:css && node scripts/export.mjs",
-    "start": "php -S 127.0.0.1:8080 -t public router.php"
+    "start": "php -S 127.0.0.1:8080 -t public router.php",
+    "dev:next": "npm --prefix apps/studytrack-next run dev:local --",
+    "db:next:init": "npm --prefix apps/studytrack-next run dev:local -- --init",
+    "test:next": "npm --prefix apps/studytrack-next run test:local",
+    "db:next:stop": "npm --prefix apps/studytrack-next run dev:local -- --stop",
+    "mail:next": "npm --prefix apps/studytrack-next run mail:local --"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.0",

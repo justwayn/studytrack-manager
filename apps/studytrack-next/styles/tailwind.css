@@ -1,0 +1,7 @@
+/* Legacy identity pages use native controls and paragraph spacing. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@config "../tailwind.config.cjs";
+@source "../app";
+@source "../components";

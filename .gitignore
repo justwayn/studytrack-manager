@@ -9,3 +9,11 @@ data/studytrack.sqlite
 reference.jpg
 *.log
 .sites-runtime/
+.vercel/
+client_secret*.json
+*.pem
+*.key
+*.p12
+*.sql.gz
+*.dump
+/dev:next

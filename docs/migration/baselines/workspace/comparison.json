@@ -1,0 +1,366 @@
+[
+  {
+    "page": "landing",
+    "viewport": 1440,
+    "php": [
+      1440,
+      4638
+    ],
+    "next": [
+      1440,
+      4638
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "dashboard",
+    "viewport": 1440,
+    "php": [
+      1440,
+      2312
+    ],
+    "next": [
+      1440,
+      2312
+    ],
+    "commonAreaDifferencePercent": 0.01
+  },
+  {
+    "page": "planner",
+    "viewport": 1440,
+    "php": [
+      1440,
+      2486
+    ],
+    "next": [
+      1440,
+      2486
+    ],
+    "commonAreaDifferencePercent": 0.01
+  },
+  {
+    "page": "focus",
+    "viewport": 1440,
+    "php": [
+      1440,
+      900
+    ],
+    "next": [
+      1440,
+      900
+    ],
+    "commonAreaDifferencePercent": 0.01
+  },
+  {
+    "page": "deadlines",
+    "viewport": 1440,
+    "php": [
+      1440,
+      947
+    ],
+    "next": [
+      1440,
+      947
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "calendar",
+    "viewport": 1440,
+    "php": [
+      1440,
+      1201
+    ],
+    "next": [
+      1440,
+      1201
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "subscription",
+    "viewport": 1440,
+    "php": [
+      1440,
+      1109
+    ],
+    "next": [
+      1440,
+      1109
+    ],
+    "commonAreaDifferencePercent": 1.5
+  },
+  {
+    "page": "landing",
+    "viewport": 1024,
+    "php": [
+      1024,
+      4595
+    ],
+    "next": [
+      1024,
+      4595
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "dashboard",
+    "viewport": 1024,
+    "php": [
+      1024,
+      2289
+    ],
+    "next": [
+      1024,
+      2289
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "planner",
+    "viewport": 1024,
+    "php": [
+      1024,
+      2463
+    ],
+    "next": [
+      1024,
+      2463
+    ],
+    "commonAreaDifferencePercent": 0.02
+  },
+  {
+    "page": "focus",
+    "viewport": 1024,
+    "php": [
+      1024,
+      900
+    ],
+    "next": [
+      1024,
+      900
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "deadlines",
+    "viewport": 1024,
+    "php": [
+      1024,
+      978
+    ],
+    "next": [
+      1024,
+      978
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "calendar",
+    "viewport": 1024,
+    "php": [
+      1024,
+      1170
+    ],
+    "next": [
+      1024,
+      1170
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "subscription",
+    "viewport": 1024,
+    "php": [
+      1024,
+      1094
+    ],
+    "next": [
+      1024,
+      1094
+    ],
+    "commonAreaDifferencePercent": 1.71
+  },
+  {
+    "page": "landing",
+    "viewport": 768,
+    "php": [
+      768,
+      4600
+    ],
+    "next": [
+      768,
+      4600
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "dashboard",
+    "viewport": 768,
+    "php": [
+      768,
+      3236
+    ],
+    "next": [
+      768,
+      3236
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "planner",
+    "viewport": 768,
+    "php": [
+      768,
+      2507
+    ],
+    "next": [
+      768,
+      2507
+    ],
+    "commonAreaDifferencePercent": 0.02
+  },
+  {
+    "page": "focus",
+    "viewport": 768,
+    "php": [
+      768,
+      1213
+    ],
+    "next": [
+      768,
+      1213
+    ],
+    "commonAreaDifferencePercent": 0.01
+  },
+  {
+    "page": "deadlines",
+    "viewport": 768,
+    "php": [
+      768,
+      1047
+    ],
+    "next": [
+      768,
+      1047
+    ],
+    "commonAreaDifferencePercent": 0.01
+  },
+  {
+    "page": "calendar",
+    "viewport": 768,
+    "php": [
+      768,
+      1031
+    ],
+    "next": [
+      768,
+      1031
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "subscription",
+    "viewport": 768,
+    "php": [
+      768,
+      2153
+    ],
+    "next": [
+      768,
+      2153
+    ],
+    "commonAreaDifferencePercent": 2.49
+  },
+  {
+    "page": "landing",
+    "viewport": 390,
+    "php": [
+      390,
+      5745
+    ],
+    "next": [
+      390,
+      5745
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "dashboard",
+    "viewport": 390,
+    "php": [
+      390,
+      3444
+    ],
+    "next": [
+      390,
+      3444
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "planner",
+    "viewport": 390,
+    "php": [
+      390,
+      3140
+    ],
+    "next": [
+      390,
+      3140
+    ],
+    "commonAreaDifferencePercent": 0.02
+  },
+  {
+    "page": "focus",
+    "viewport": 390,
+    "php": [
+      390,
+      1367
+    ],
+    "next": [
+      390,
+      1367
+    ],
+    "commonAreaDifferencePercent": 0.01
+  },
+  {
+    "page": "deadlines",
+    "viewport": 390,
+    "php": [
+      390,
+      1294
+    ],
+    "next": [
+      390,
+      1294
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "calendar",
+    "viewport": 390,
+    "php": [
+      390,
+      1065
+    ],
+    "next": [
+      390,
+      1065
+    ],
+    "commonAreaDifferencePercent": 0
+  },
+  {
+    "page": "subscription",
+    "viewport": 390,
+    "php": [
+      399,
+      2231
+    ],
+    "next": [
+      399,
+      2203
+    ],
+    "commonAreaDifferencePercent": 2.37
+  }
+]

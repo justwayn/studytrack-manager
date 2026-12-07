@@ -1,0 +1,28 @@
+# Migration plan
+
+The documentation checkpoint is complete upon review of this package. Starting implementation, changing schema, accessing live systems, committing and deploying each require their applicable authorization. Open questions and status live in the [tracker](MIGRATION_TRACKER.md).
+
+The owner's Phase 2 brief authorizes roadmap phase 1, the legacy baseline and isolated Next.js foundation. The Phase 3 brief separately authorizes roadmap phase 2 (data and identity). The Phase 4 brief authorizes roadmap phase 3 (workspace and UI parity). The Phase 5 brief authorizes roadmap phase 4 for the isolated billing implementation and sandbox verification. [Billing checkpoint](BILLING_VERIFICATION.md). [Phase 2 verification](BASELINE_VERIFICATION.md) · [Phase 3 verification](IDENTITY_VERIFICATION.md).
+
+| Phase | Depends on | Work | Acceptance evidence | Rollback |
+| --- | --- | --- | --- | --- |
+| 0. Baseline and plan | Repository access | Inspect tracked PHP/static sources, map contracts, document security findings and proposed stack. | Twelve migration docs plus AGENTS.md, linked to source; original Git refs and tracked paths verified. | Remove only the new audit docs if requested. |
+| 1. Staging baseline and isolated scaffold | Explicit implementation approval; verified disposable DB and toolchain | Capture legacy PHP and checked-in demo views; inventory known URLs and records using authorized fixtures. Create isolated Next app, strict type checks, lint and CI on migration branch. | Reproducible PHP/Next startup against fixture, test command matrix, confirmed CSS and browser baselines, successful strict build. | Drop isolated build/deployment; leave PHP serving. |
+| 2. Data and identity | Phase 1; authorized session store and OTP/OIDC choices | Implement pooled read/write adapters, auth flows, profile, validation, CSRF, session rotation and private rendering; reconcile legacy users and hash compatibility. | Existing fixture accounts authenticate through all applicable methods, records stay compatible, negative auth and ownership tests pass. | Route auth/profile back to legacy while staging. Do not start production migration with incompatible hashes or links. |
+| 3. Workspace and UI parity | Phases 1–2; demo/origin approach | Port shared layout, planner, dashboard, notifications, timer/history, deadlines, calendar, optional browser tools and demo preservation. Add conflict and retry behavior. | P01 and P07–P15, P17–P18 pass across route, responsive and historical fixtures, including quotes/Unicode, existing data and same-browser continuity. | Route workspace back to PHP. Ensure all stored changes remain readable and preserve user-edited data. |
+| 4. Pricing and billing | Auth stable; approved Stripe test account, prices/events and entitlement rules | Implement pricing selection, checkout, status UI and authoritative subscription reconciliation. Define handling for existing paid contracts and over-limit accounts. | P15–P16 and replay/order tests pass, actual Checkout period/currency verified, no double grant/downgrade or duplicate customer creation. | Isolate payment traffic during switch; keep one webhook writer, queue/replay and reconcile using provider status. |
+| 5. Release rehearsal | Phases 1–4; authorized staging integrations | Execute all acceptance suites and security review. Restore backup to staging, rehearse rollback, verify environment and dashboard monitors. | Approved parity evidence, remediation signoff, validated rollback with DB/provider consistency and documented unresolved risk dispositions. | Keep traffic on PHP and retain demo artifact. |
+| 6. Cutover | Separate launch authorization after release gates | Freeze or coordinate writes, take authorized verified backup, switch stable URLs and signed webhook delivery, reauthenticate users, monitor rollout. | Smoke paths, snapshot comparisons, queue delivery and entitlement/record verification, owner signoff. | Follow deployment rollback triggers, route app back, switch webhook owner coherently, preserve post-cutover records and reconcile provider events. |
+
+Phase 0 uses the document list in the request. It comprises **12 files in `docs/migration/` plus `AGENTS.md` (13 files total)**.
+
+## Compatibility decisions
+
+- Keep record IDs, schema and existing providers initially. Keep both source baselines and test which URLs/contracts have active clients before changing them.
+- Treat replacing GET logout, enforcing one entitlement policy, removing plaintext OTP logs, validating Google linkage, protecting concurrent snapshot saves and correctly binding billing period as explicit changes with regression checks.
+- Preserve existing stored credential and workspace formats throughout rollback. New session cookies should use a distinct name and routing should have one active writer per workload. Prefer planned session restart over sharing PHP file sessions. If a new write format cannot round-trip through PHP, document the hold, dual-read or translation approach before release.
+- Review any proposed schema addition or irreversible import separately. Preserve existing records and provide a rollback procedure for provider events and user edits created after cutover.
+
+[Testing and acceptance](TEST_PLAN.md) · [Deployment and rollback](DEPLOYMENT_PLAN.md) · [Feature parity](FEATURE_PARITY_MATRIX.md)
+
+The Phase 6 brief authorizes external integration acceptance, the persistent MySQL development fixture and the Google OAuth migration. Final security and parity verification and production deployment require separate approval. [Phase 6 results](INTEGRATION_VERIFICATION.md).

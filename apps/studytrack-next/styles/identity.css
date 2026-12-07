@@ -1,0 +1,32 @@
+.auth-card.staged { max-height: calc(100svh - 36px); overflow: auto; }
+.auth-stagebar { display: flex; gap: 8px; margin: 0 0 25px; }
+.auth-stage { flex: 1; padding: 9px 10px; border-radius: 8px; border: 1px solid #ffffff18; color: #789398; font-size: 11px; text-align: center; }
+.auth-stage.active { background: #9be2ce18; border-color: #9be2ce66; color: #d8eee8; }
+.auth-stage-fields { display: grid; gap: 16px; }
+.auth-stage-fields[hidden] { display: none; }
+.auth-stage-actions { display: flex; gap: 10px; }
+.auth-stage-actions button { flex: 1; }
+.password-wrap { position: relative; display: block; }
+.password-wrap input { padding-right: 48px; }
+.password-eye { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: #91aaae; cursor: pointer; padding: 8px; }
+.password-eye[aria-pressed="true"] { color: #9be2ce; }
+.password-rules { display: grid; gap: 7px; margin: -4px 0 18px; padding: 15px; border: 1px solid #ffffff0d; border-radius: 10px; background: #ffffff04; color: #8fa9ad; font-size: 11px; }
+.password-rules strong { color: #d3e2df; text-transform: uppercase; font-size: 10px; letter-spacing: .4px; }
+.password-rules .valid { color: #9be2ce; }
+.strength-head { display: flex; justify-content: space-between; margin-top: 8px; text-transform: uppercase; font-size: 10px; color: #839da2; }
+.strength-bar { display: flex; gap: 4px; }
+.strength-bar i { height: 5px; flex: 1; border-radius: 4px; background: #304149; }
+.strength-head.strength-0, .strength-head.strength-1 { color: #f29a9a; }
+.strength-head.strength-2, .strength-head.strength-3 { color: #e8c17d; }
+.strength-head.strength-4 { color: #9be2ce; }
+.strength-bar .strength-1 { background: #e89595; }
+.strength-bar .strength-2, .strength-bar .strength-3 { background: #e8c17d; }
+.strength-bar .strength-4 { background: #9be2ce; }
+.auth-card .resend-form { margin-top: 10px; }
+.profile-form { display: grid; gap: 16px; text-align: left; max-width: 500px; margin: 25px auto; }
+.profile-form label { display: grid; gap: 7px; color: #b9c8ca; font-size: 13px; }
+.profile-form input, .profile-form select { min-height: 46px; padding: 0 12px; border-radius: 9px; border: 1px solid #86aeb333; background: #071013; color: #eef4f4; }
+.profile-photo { display: block; width: 100px; height: 100px; object-fit: cover; border-radius: 50%; margin: 0 auto 16px; border: 2px solid #9be2ce; }
+.profile-initials { display: grid; place-items: center; background: #38575b; color: white; font-size: 28px; }
+.profile-form .btn { width: 100%; }
+.profile-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }

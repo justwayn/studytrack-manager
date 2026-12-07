@@ -1,0 +1,49 @@
+{
+  "name": "studytrack-next",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "^24.14.1"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "start": "next start --hostname 127.0.0.1",
+    "build": "next build",
+    "typecheck": "node scripts/next-local.mjs typegen && tsc --noEmit",
+    "lint": "eslint .",
+    "test:identity": "node tests/identity.mjs",
+    "test:workspace": "node tests/identity.mjs --workspace",
+    "test:billing": "node tests/identity.mjs --billing",
+    "dev:local": "node scripts/dev-local.mjs",
+    "build:local": "node scripts/next-local.mjs build",
+    "test:local": "npm run build:local && npm run test:identity && npm run test:google && npm run test:workspace && npm run test:billing",
+    "test:google": "node tests/identity.mjs --google",
+    "mail:local": "node scripts/read-local-mail.mjs"
+  },
+  "dependencies": {
+    "bcrypt": "6.0.0",
+    "jose": "6.3.0",
+    "mysql2": "3.26.1",
+    "next": "16.5.0",
+    "nodemailer": "10.6.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "sharp": "0.35.6",
+    "stripe": "23.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/bcrypt": "6.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
+    "playwright-core": "1.65.2",
+    "smtp-server": "3.21.9",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,266 @@
+/* Scope the checked-in Tailwind reset to the legacy landing and workspace surfaces. */
+@layer base {
+  :where(.legacy-app) *,
+  :where(.legacy-app) :after,
+  :where(.legacy-app) :before,
+  :where(.legacy-app) ::backdrop {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+  :where(.legacy-app) ::file-selector-button {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+  .legacy-app {
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    line-height: 1.5;
+    font-feature-settings: var(--default-font-feature-settings, normal);
+    font-variation-settings: var(--default-font-variation-settings, normal);
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(.legacy-app) hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+  :where(.legacy-app) abbr:where([title]) {
+    -webkit-text-decoration: underline dotted;
+    text-decoration: underline dotted;
+  }
+  :where(.legacy-app) h1,
+  :where(.legacy-app) h2,
+  :where(.legacy-app) h3,
+  :where(.legacy-app) h4,
+  :where(.legacy-app) h5,
+  :where(.legacy-app) h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  :where(.legacy-app) a {
+    color: inherit;
+    -webkit-text-decoration: inherit;
+    -webkit-text-decoration: inherit;
+    -webkit-text-decoration: inherit;
+    text-decoration: inherit;
+  }
+  :where(.legacy-app) b,
+  :where(.legacy-app) strong {
+    font-weight: bolder;
+  }
+  :where(.legacy-app) code,
+  :where(.legacy-app) kbd,
+  :where(.legacy-app) samp,
+  :where(.legacy-app) pre {
+    font-family: var(
+      --default-mono-font-family,
+      ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Monaco,
+      Consolas,
+      "Liberation Mono",
+      "Courier New",
+      monospace
+    );
+    font-feature-settings: var(--default-mono-font-feature-settings, normal);
+    font-variation-settings: var(
+      --default-mono-font-variation-settings,
+      normal
+    );
+    font-size: 1em;
+  }
+  :where(.legacy-app) small {
+    font-size: 80%;
+  }
+  :where(.legacy-app) sub,
+  :where(.legacy-app) sup {
+    vertical-align: baseline;
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+  }
+  :where(.legacy-app) sub {
+    bottom: -0.25em;
+  }
+  :where(.legacy-app) sup {
+    top: -0.5em;
+  }
+  :where(.legacy-app) table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+  :where(.legacy-app) :-moz-focusring:where(:not(iframe)) {
+    outline: auto;
+  }
+  :where(.legacy-app) progress {
+    vertical-align: baseline;
+  }
+  :where(.legacy-app) summary {
+    display: list-item;
+  }
+  :where(.legacy-app) ol,
+  :where(.legacy-app) ul,
+  :where(.legacy-app) menu {
+    list-style: none;
+  }
+  :where(.legacy-app) img,
+  :where(.legacy-app) svg,
+  :where(.legacy-app) video,
+  :where(.legacy-app) canvas,
+  :where(.legacy-app) audio,
+  :where(.legacy-app) iframe,
+  :where(.legacy-app) embed,
+  :where(.legacy-app) object {
+    vertical-align: middle;
+    display: block;
+  }
+  :where(.legacy-app) img,
+  :where(.legacy-app) video {
+    max-width: 100%;
+    height: auto;
+  }
+  :where(.legacy-app) button,
+  :where(.legacy-app) input,
+  :where(.legacy-app) select,
+  :where(.legacy-app) optgroup,
+  :where(.legacy-app) textarea {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+  }
+  :where(.legacy-app) ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+  }
+  :where(.legacy-app) :where(select:is([multiple], [size])) optgroup {
+    font-weight: bolder;
+  }
+  :where(.legacy-app) :where(select:is([multiple], [size])) optgroup option {
+    padding-inline-start: 20px;
+  }
+  :where(.legacy-app) ::file-selector-button {
+    margin-inline-end: 4px;
+  }
+  :where(.legacy-app) ::placeholder {
+    opacity: 1;
+  }
+  @supports (not ((-webkit-appearance: -apple-pay-button))) or
+    (contain-intrinsic-size: 1px) {
+    :where(.legacy-app) ::placeholder {
+      color: currentColor;
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      :where(.legacy-app) ::placeholder {
+        color: color-mix(in oklab, currentcolor 50%, transparent);
+      }
+    }
+  }
+  :where(.legacy-app) textarea {
+    resize: vertical;
+  }
+  :where(.legacy-app) ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+  :where(.legacy-app) ::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit {
+    display: inline-flex;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-year-field {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-month-field {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-day-field {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-hour-field {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-minute-field {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-second-field {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-millisecond-field {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-datetime-edit-meridiem-field {
+    padding-block: 0;
+  }
+  :where(.legacy-app) ::-webkit-calendar-picker-indicator {
+    line-height: 1;
+  }
+  :where(.legacy-app) :-moz-ui-invalid {
+    box-shadow: none;
+  }
+  :where(.legacy-app) button,
+  :where(.legacy-app)
+    input:where([type="button"], [type="reset"], [type="submit"]) {
+    appearance: button;
+  }
+  :where(.legacy-app) ::file-selector-button {
+    appearance: button;
+  }
+  :where(.legacy-app) ::-webkit-inner-spin-button {
+    height: auto;
+  }
+  :where(.legacy-app) ::-webkit-outer-spin-button {
+    height: auto;
+  }
+  :where(.legacy-app) [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
+}
+
+.legacy-app .page-loader {
+  pointer-events: none !important;
+}
+
+html:has(.legacy-app .entrance-lock),
+html:has(.legacy-app .entrance-lock) body {
+  overflow: hidden;
+  height: 100%;
+  overscroll-behavior: none;
+}
+.account-menu .account-menu-logout {
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+.account-menu .account-menu-logout {
+  padding: 6px 0;
+  color: #cde3df;
+  font-size: 13px;
+}
+.account-menu .account-menu-logout:hover,
+.account-menu .account-menu-logout:focus-visible {
+  color: var(--mint);
+}
