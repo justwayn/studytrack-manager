@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { atDate, complete, dueLabel } from "@/domain/study/planning";
+import { atDate, complete } from "@/domain/study/planning";
 import type { Step, Task } from "@/domain/study/schema";
 import { useWorkspace } from "./state";
 import { AddAssignment } from "./assignment-dialog";
@@ -28,17 +27,6 @@ export function DateBlock({ date, className = "date-block" }: { date: string; cl
   return <span className={className}>{className === "notification-date" ? month : <small>{month}</small>}<strong>{value.getDate()}</strong></span>;
 }
 
-export function DeadlineRow({ task, dashboard = false }: { task: Task; dashboard?: boolean }) {
-  const { today } = useWorkspace();
-  return (
-    <Link className="deadline-row" href={taskHref(task, !dashboard)}>
-      <DateBlock date={task.due} />
-      <div><h3>{task.title}</h3><p>{task.subject}{!dashboard && " · " + task.type}</p></div>
-      <span className={`priority ${task.priority.toLowerCase()}`}>{dashboard ? task.priority : dueLabel(task.due, today)}</span>
-    </Link>
-  );
-}
-
 export function StepToggle({ task, step }: { task: Task; step: Step }) {
   const { mutate, busy, atAssignmentLimit } = useWorkspace();
   const blocked = atAssignmentLimit && complete(task);
@@ -55,6 +43,12 @@ export function StepToggle({ task, step }: { task: Task; step: Step }) {
 }
 
 export function LoadingPlan() {
-  const { error } = useWorkspace();
-  return <p className={error ? "muted text-sm" : "muted"}>{error ? "Your workspace could not be loaded. Please refresh to try again." : "Loading your study plan…"}</p>;
+  const { loading } = useWorkspace();
+  return loading ? <p className="muted">Loading your study plan…</p> : null;
+}
+
+export function ProgressBar({ value, label }: { value: number; label: string }) {
+  return <div className="progress-track" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+    <i style={{ width: value + "%" }} />
+  </div>;
 }

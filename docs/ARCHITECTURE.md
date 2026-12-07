@@ -1,0 +1,33 @@
+# Architecture
+
+[Current app](../apps/studytrack-next/) uses the Next.js App Router. The routed PHP baseline and static demo serve separate surfaces. [Migration architecture](migration/SYSTEM_ARCHITECTURE.md) preserves earlier design and parity context.
+
+| Layer | Responsibility |
+| --- | --- |
+| [app/](../apps/studytrack-next/app/) | Landing, authentication, protected study routes, profile, subscriptions, server actions, and route handlers |
+| [components/](../apps/studytrack-next/components/), [ui/](../apps/studytrack-next/ui/), [styles/](../apps/studytrack-next/styles/) | Client interactivity, workspace shell, reusable controls, and shared/scoped styles |
+| [domain/](../apps/studytrack-next/domain/) | Identity and workspace schemas, planning and date calculations, quotas, insights, and billing catalog |
+| [server/](../apps/studytrack-next/server/) | Server-only identity, workspace, database, mail, and Stripe access |
+| [sql/](../apps/studytrack-next/sql/), [tests/](../apps/studytrack-next/tests/) | Baseline and additive schema definitions plus isolated verification fixtures |
+
+## Routes and rendering
+
+`/` is public. `/auth`, `/auth/google`, and `/google-callback` handle identity. The `(study)` layout authenticates `/dashboard`, `/planner`, `/focus`, `/deadlines`, and `/calendar` on the server, then renders the interactive workspace frame and client providers. `/profile` has its own authenticated server page and client editor. `/profile/avatar` returns the owner's private image bytes. `/subscription` and `/billing/*` handle plan and provider flows. Sign-out uses POST `/logout`.
+
+Workspace state is loaded by a React context and shared across study routes. The provider initializes a starter state for a missing workspace and serializes saves through the workspace API. Assignment, deadline, and notification views derive from that snapshot and browser-local date keys. The focus timer stores resumable state in account-scoped browser storage and saves completed history through the same workspace mutation path. See [workspace state](../apps/studytrack-next/components/workspace/state.tsx) and [focus clock](../apps/studytrack-next/components/workspace/focus-clock.tsx).
+
+## Workspace API
+
+| Endpoint | Contract |
+| --- | --- |
+| `GET /api?date=YYYY-MM-DD` | Authenticated owner snapshot with `state`, `plan`, `insight`, `csrf`, `revision`, and `timerScope`. The revision also appears as `ETag`. |
+| `POST /api?date=YYYY-MM-DD` | JSON `{ state }`, exact Origin, session-bound `X-CSRF-Token`, and current `If-Match`. Returns `{ saved: true, insight }` and the new `ETag`. |
+| `POST /billing/checkout`, `/billing/cancel`, `/billing/reconcile` | Account-bound checkout and synchronization actions. `POST /billing/webhook` uses the Stripe signature and event handling path. |
+
+The optional date takes a validated calendar key and defaults to the server's UTC date if omitted. Snapshot requests are bounded to 500,000 bytes. The server locks the owner row, checks revision and effective plan, validates quotas, then writes. A conflict returns 409 rather than overwriting another save. Malformed persisted state is an error. See [route](../apps/studytrack-next/app/api/route.ts), [store](../apps/studytrack-next/server/workspace/store.ts), and [billing architecture](migration/BILLING_ARCHITECTURE.md).
+
+## Identity and storage
+
+MySQL stores profile and avatar data plus the workspace JSON in `users`. The legacy baseline also defines OTP and subscription tables. Additive SQL defines identity sessions and rate limits, Google attempts, and billing checkout, event, and check records. Next.js uses a server-only pool and parameterized queries. Schema installation is a separate administrative action.
+
+Password authentication supports legacy bcrypt hashes. Session tokens use HttpOnly SameSite=Lax cookies and hashed storage, with Secure and `__Host-` naming on HTTPS. OTP and OAuth state are consumed with server safeguards. Billing access derives from verified provider-backed entitlement, with Free fallback. See [identity](migration/IDENTITY_ARCHITECTURE.md), [database analysis](migration/DATABASE_ANALYSIS.md), and [feature rules](FEATURES.md).

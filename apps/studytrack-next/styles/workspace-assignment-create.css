@@ -1,0 +1,311 @@
+.task-dialog.assignment-form {
+  --assignment-surface: #142428;
+  --assignment-control: #0c1c20;
+  --assignment-outline: #48636a;
+  --assignment-ease: cubic-bezier(.22, 1, .36, 1);
+  --floating-inset: 16px;
+  --floating-label: #c1d2d4;
+  --floating-surface: var(--assignment-surface);
+  --floating-motion: 180ms ease-out;
+  box-sizing: border-box;
+  width: min(560px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow: visible;
+  border: 1px solid #77a8ad50;
+  border-radius: 16px;
+  background: var(--assignment-surface);
+  color: var(--text);
+}
+
+.assignment-form[open] { display: flex; flex-direction: column; }
+.assignment-form::backdrop { background: rgb(2 6 8 / 46%); backdrop-filter: blur(3px); }
+.task-dialog.assignment-form h2 { margin: 8px 0; padding-inline-end: 24px; font-size: clamp(26px, 5vw, 34px); }
+#assignment-intro {
+  margin: 0 0 16px;
+  color: #bdccce;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.assignment-form .dialog-close {
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  transition: background-color 140ms ease-out, color 140ms ease-out, transform 140ms ease-out;
+}
+.assignment-form .dialog-close:hover { background: #9be2ce14; color: var(--text); }
+.assignment-form .dialog-close:active { transform: scale(.97); }
+
+.task-dialog.assignment-form form:not([hidden]) {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px 2px 0;
+  border-block-start: 1px solid var(--line);
+  margin-inline: -2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.task-dialog.assignment-form .form-grid { gap: 16px; align-items: end; }
+.task-dialog.assignment-form label {
+  margin: 0;
+  color: var(--floating-label);
+  font-size: 13px;
+  line-height: 18px;
+}
+.task-dialog.assignment-form :is(input:not([type="hidden"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 6px 0 0;
+  padding: 8px 16px;
+  border: 1px solid var(--assignment-outline);
+  border-radius: 8px;
+  background: var(--assignment-control);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  color-scheme: dark;
+}
+.task-dialog.assignment-form .auth-control input { margin-top: 0; }
+.task-dialog.assignment-form textarea { min-height: 88px; padding-block: 12px; }
+.task-dialog.assignment-form :is(input, select, textarea):focus-visible,
+.assignment-form :is(button, a):focus-visible,
+.study-date-popover :is(button, select):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.assignment-form .auth-control input:focus + label { color: var(--mint); }
+.task-dialog.assignment-form .auth-control input:is(:user-invalid, [aria-invalid="true"]) { border-color: #ffaaa7; }
+.assignment-form .auth-control input:is(:user-invalid, [aria-invalid="true"]) + label { color: #ffaaa7; }
+.task-dialog.assignment-form .assignment-checklist-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #9be2ce0d;
+  color: #bdccce;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.assignment-checklist-hint svg { flex: none; margin-block-start: 1px; color: var(--mint); }
+.assignment-form .form-actions {
+  position: sticky;
+  bottom: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 12px 2px;
+  border-block-start: 1px solid var(--line);
+  background: var(--assignment-surface);
+}
+.assignment-form .form-actions .btn { min-height: 44px; }
+.assignment-form #form-error { margin: 8px 0 0; font-size: 13px; }
+.assignment-form[data-closing] > :is(form, button) { pointer-events: none; }
+
+.assignment-form[data-confirming-delete],
+.assignment-form[data-confirming-delete]::backdrop { visibility: hidden; }
+
+.task-dialog.assignment-delete {
+  width: min(424px, calc(100% - 32px));
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 16px;
+}
+.task-dialog.assignment-delete > * { flex-shrink: 0; }
+.assignment-delete-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.task-dialog.assignment-delete h2 {
+  margin: 0;
+  padding: 0;
+  font-size: 24px;
+}
+.assignment-delete p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.assignment-delete p:not(.negative) { color: var(--floating-label); }
+.assignment-delete-details {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--assignment-control);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.assignment-delete-details span { color: var(--floating-label); }
+.assignment-delete .form-actions {
+  position: static;
+  margin-block-start: 4px;
+  padding: 16px 0 0;
+}
+.assignment-delete .form-actions .btn {
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out;
+}
+.assignment-delete .form-actions .btn:hover { transform: none; box-shadow: none; }
+.assignment-delete .form-actions .btn:active:not(:disabled) { transform: scale(.98); }
+.assignment-delete .assignment-delete-primary {
+  display: inline-grid;
+  place-items: center;
+  background: color-mix(in srgb, currentColor 18%, var(--assignment-control));
+  border-color: color-mix(in srgb, currentColor 44%, transparent);
+}
+.assignment-delete .assignment-delete-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 24%, var(--assignment-control));
+}
+.assignment-delete-primary span { grid-area: 1 / 1; }
+.assignment-delete-button-width { visibility: hidden; }
+
+.study-date-control {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin-top: 6px;
+  border: 1px solid var(--assignment-outline);
+  border-radius: 8px;
+  background: var(--assignment-control);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.task-dialog.assignment-form .study-date-control input {
+  min-height: 46px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.task-dialog.assignment-form .study-date-control input:focus-visible { outline: none; }
+.study-date-control:focus-within { outline: 2px solid var(--mint); outline-offset: -2px; }
+.study-date-control input::-webkit-calendar-picker-indicator { display: none; }
+.study-date-trigger {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  margin-inline-end: 1px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mint);
+  cursor: pointer;
+}
+.study-date-trigger:is(:hover, [aria-expanded="true"]) { background: #9be2ce16; }
+
+.study-date-popover {
+  --study-date-offset: -4px;
+  box-sizing: border-box;
+  width: min(292px, calc(100vw - 24px));
+  max-height: var(--radix-popover-content-available-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border: 1px solid var(--assignment-outline);
+  border-radius: 12px;
+  background: var(--assignment-surface);
+  box-shadow: 0 12px 28px #0006;
+  color: var(--text);
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.study-date-popover[data-side="top"] { --study-date-offset: 4px; }
+.study-date-popover[data-state="closed"] { pointer-events: none; }
+.study-date-popover .rdp-months { position: relative; }
+.study-date-popover .rdp-month-caption { min-height: 36px; padding-inline: 34px; }
+.study-date-popover .rdp-dropdowns { display: flex; justify-content: center; gap: 4px; }
+.study-date-popover .rdp-dropdown_root { position: relative; }
+.study-date-popover .rdp-dropdown_root .rdp-caption_label {
+  display: flex; align-items: center; gap: 4px; min-height: 36px; padding-inline: 4px;
+  font-size: 13px; border-radius: 6px;
+}
+.task-dialog.assignment-form .study-date-popover .rdp-dropdown {
+  position: absolute; inset: 0; opacity: 0; min-height: 0; margin: 0; padding: 0;
+  cursor: pointer;
+}
+.study-date-popover .rdp-dropdown:focus-visible + .rdp-caption_label { outline: 2px solid var(--mint); }
+.study-date-popover .rdp-nav {
+  position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; pointer-events: none;
+}
+.study-date-popover button {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.study-date-popover .rdp-nav button { width: 34px; height: 36px; pointer-events: auto; color: var(--mint); }
+.study-date-popover .rdp-month_grid { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; }
+.study-date-popover .rdp-weekday { padding-block: 4px; color: #bdccce; font-size: 11px; font-weight: 500; }
+.study-date-popover .rdp-day_button { width: 100%; height: 36px; font-size: 13px; }
+.study-date-popover button:hover:not(:disabled, [aria-disabled="true"]) { background: #9be2ce18; }
+.study-date-popover :is(.rdp-outside, button:disabled, button[aria-disabled="true"]) { opacity: .5; }
+.study-date-popover .rdp-today .rdp-day_button { border-color: #9be2ce80; color: var(--mint); }
+.study-date-popover .rdp-selected .rdp-day_button { background: var(--mint); color: #0b171a; font-weight: 600; }
+.study-date-popover .rdp-selected .rdp-day_button:hover { background: #b7eddd; }
+
+.study-date-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.study-date-presets button { flex: 1 0 auto; min-height: 36px; padding-inline: 8px; font-size: 12px; color: var(--mint); }
+.study-date-loading { margin: 8px; font-size: 13px; }
+
+@media (max-width: 650px) {
+  .task-dialog.assignment-form { padding: 16px; }
+  .task-dialog.assignment-delete { padding: 20px; }
+  .task-dialog.assignment-form .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .study-date-popover .rdp-month-caption { padding-inline: 44px; }
+  .study-date-popover .rdp-dropdown_root .rdp-caption_label,
+  .study-date-popover .rdp-day_button { height: 44px; }
+  .study-date-popover .rdp-nav button { width: 44px; height: 44px; }
+  .study-date-presets button { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assignment-form[open] { animation: assignment-form-enter 200ms var(--assignment-ease) both; }
+  .assignment-form[open]::backdrop { animation: assignment-backdrop-enter 200ms var(--assignment-ease) both; }
+  .assignment-form[open][data-closing] { animation: assignment-form-exit 150ms var(--assignment-ease) both; }
+  .assignment-form[open][data-closing]::backdrop { animation: assignment-backdrop-exit 150ms var(--assignment-ease) both; }
+  .study-date-popover[data-state="open"] { animation: study-date-enter 180ms var(--assignment-ease) both; }
+  .study-date-popover[data-state="closed"] { animation: study-date-exit 150ms var(--assignment-ease) both; }
+  @keyframes assignment-form-enter {
+    from { opacity: 0; transform: translateY(8px) scale(.96); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes assignment-form-exit {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(8px) scale(.96); }
+  }
+  @keyframes assignment-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes assignment-backdrop-exit { from { opacity: 1; } to { opacity: 0; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assignment-form { --floating-motion: 0ms; }
+  .assignment-delete .form-actions .btn { transition: none; }
+  .assignment-delete .form-actions .btn:active:not(:disabled) { transform: none; }
+  .assignment-form .dialog-close { transition: none; }
+  .assignment-form .dialog-close:active { transform: none; }
+}

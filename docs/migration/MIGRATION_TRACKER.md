@@ -46,3 +46,13 @@ The [P0 authentication report](P0_AUTHENTICATION.md) records the localhost origi
 ## Free MVP readiness
 
 The owner verified all 15 real-provider authentication acceptance checks with Google and Gmail. The free Vercel checkpoint is prepared and awaiting Git approval, hosted MySQL and preview signoff. [Free MVP release report](MVP_RELEASE_READINESS.md).
+
+## Landing page iconography
+
+On December 8, 2026, the landing page on `improvement/ui-ux` switched its feature strip, floating links, and other glyph-based controls and indicators to Lucide SVGs. The feature strip retains its existing compact layout, which hides Progress at widths of 700 px and below.
+
+In the isolated Next.js app, `npm run build:local`, `npm run lint`, `npm run typecheck`, and `git diff --check` passed. Headless Chromium checks against the loopback production build at 1440, 390, and 320 px covered reflow, SVG rendering and dimensions, accessible labels, keyboard activation, dialog focus restoration, FAQ expansion, and mobile navigation. Desktop and mobile hero screenshots were reviewed. The nine JavaScript files referenced by the initial landing document grew from 622,684 to 627,043 bytes raw and from 193,713 to 195,330 bytes when gzipped individually. Browser verification covered local Chromium.
+
+## Living documentation
+
+The [living roadmap](../ROADMAP.md) tracks the current Next.js implementation and pending verification. The [testing guide](../TESTING.md) links back to the historical evidence in this directory. The documentation pass reviewed the current checkout and did not rerun application verification.

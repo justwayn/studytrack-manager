@@ -20,7 +20,7 @@ const priorityOrder = { High: 0, Medium: 1, Low: 2 };
 
 export function dueLabel(due: string, today: string) {
   const days = daysUntil(due, today);
-  if (days < 0) return `${Math.abs(days)}d overdue`;
+  if (days < 0) return `${Math.abs(days)}d past due`;
   if (days === 0) return "Due today";
   if (days === 1) return "Due tomorrow";
   return `Due ${shortDate(due)}`;

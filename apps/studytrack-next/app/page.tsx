@@ -1,4 +1,15 @@
 import Image from "next/image";
+import {
+  ArrowUp,
+  CalendarClock,
+  CalendarDays,
+  Check,
+  ClipboardList,
+  ListTodo,
+  Plus,
+  Timer,
+  TrendingUp,
+} from "lucide-react";
 import Link from "next/link";
 import {
   DemoTrigger,
@@ -6,6 +17,7 @@ import {
   Reveal,
 } from "@/components/landing/interactions";
 import "@/styles/workspace-base.css";
+import "@/styles/landing.css";
 
 export const metadata = {
   title: "StudyTrack Manager — A little structure. A lot less stress.",
@@ -31,21 +43,21 @@ export default function LandingPage() {
             href="/planner"
             aria-label="Plan your study time"
           >
-            ◷
+            <Timer className="landing-icon" aria-hidden="true" focusable="false" />
           </Link>
           <Link
             className="asset-float float-btc"
             href="/planner"
             aria-label="Explore your tasks"
           >
-            ✓
+            <Check className="landing-icon" aria-hidden="true" focusable="false" />
           </Link>
           <Link
             className="asset-float float-nvda"
             href="/dashboard"
             aria-label="View your schedule"
           >
-            ▦
+            <CalendarDays className="landing-icon" aria-hidden="true" focusable="false" />
           </Link>
           <div className="hero-content">
             <div className="eyebrow hero-badge">
@@ -76,19 +88,19 @@ export default function LandingPage() {
             <span className="market-label">LESS OVERWHELM. MORE MOMENTUM.</span>
             <div className="market-names">
               <span>
-                <b>▤</b> Assignments
+                <ClipboardList className="landing-icon" aria-hidden="true" focusable="false" /> Assignments
               </span>
               <span>
-                <b>◷</b> Study plans
+                <ListTodo className="landing-icon" aria-hidden="true" focusable="false" /> Study plans
               </span>
               <span>
-                <b>▦</b> Deadlines
+                <CalendarClock className="landing-icon" aria-hidden="true" focusable="false" /> Deadlines
               </span>
               <span>
-                <b>◎</b> Focus
+                <Timer className="landing-icon" aria-hidden="true" focusable="false" /> Focus
               </span>
               <span>
-                <b>↗</b> Progress
+                <TrendingUp className="landing-icon" aria-hidden="true" focusable="false" /> Progress
               </span>
             </div>
           </div>
@@ -135,7 +147,7 @@ export default function LandingPage() {
               </span>
               <div className="landing-task-list">
                 <div>
-                  <span className="task-check checked">✓</span>
+                  <span className="task-check checked"><Check className="landing-icon" aria-hidden="true" focusable="false" /></span>
                   <span>
                     Outline your research question
                     <small>Research Methods · 25 min</small>
@@ -278,7 +290,7 @@ export default function LandingPage() {
               <br />
               <em>Three simple steps.</em>
             </h2>
-            <Link className="btn btn-white mt-8" href="/planner">
+            <Link className="btn btn-white" href="/planner">
               Create your first plan
             </Link>
           </Reveal>
@@ -327,7 +339,8 @@ export default function LandingPage() {
           <Reveal className="faq-list">
             <details>
               <summary>
-                Who is StudyTrack Manager for?<span>+</span>
+                Who is StudyTrack Manager for?
+                <Plus className="landing-icon" aria-hidden="true" focusable="false" />
               </summary>
               <p>
                 College students balancing assignments, exams, deadlines, and
@@ -337,7 +350,8 @@ export default function LandingPage() {
             </details>
             <details>
               <summary>
-                How does assignment breakdown work?<span>+</span>
+                How does assignment breakdown work?
+                <Plus className="landing-icon" aria-hidden="true" focusable="false" />
               </summary>
               <p>
                 Enter an assignment type and deadline to create an editable
@@ -347,7 +361,8 @@ export default function LandingPage() {
             </details>
             <details>
               <summary>
-                Will my tasks and progress be saved?<span>+</span>
+                Will my tasks and progress be saved?
+                <Plus className="landing-icon" aria-hidden="true" focusable="false" />
               </summary>
               <p>
                 Yes. This demo saves your tasks and progress for this browser.
@@ -357,17 +372,19 @@ export default function LandingPage() {
             </details>
             <details>
               <summary>
-                Does it send deadline reminders?<span>+</span>
+                Does it send deadline reminders?
+                <Plus className="landing-icon" aria-hidden="true" focusable="false" />
               </summary>
               <p>
-                Your dashboard highlights upcoming and overdue work, and your
+                Your dashboard highlights upcoming and past-due work, and your
                 planner shows suggested study dates. Email and push
                 notifications are not enabled in this version.
               </p>
             </details>
             <details>
               <summary>
-                Can I change the plan?<span>+</span>
+                Can I change the plan?
+                <Plus className="landing-icon" aria-hidden="true" focusable="false" />
               </summary>
               <p>
                 Absolutely. Edit an assignment’s details, choose a different
@@ -406,7 +423,9 @@ export default function LandingPage() {
           © {new Date().getFullYear()} StudyTrack Manager. Made for your next
           chapter.
         </span>
-        <a href="#main">Back to top ↑</a>
+        <a className="back-to-top" href="#main">
+          Back to top <ArrowUp className="landing-icon" aria-hidden="true" focusable="false" />
+        </a>
       </footer>
     </LandingInteractions>
   );

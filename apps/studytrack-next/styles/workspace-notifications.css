@@ -1,0 +1,112 @@
+.study-notifications {
+  --notification-motion-ease: cubic-bezier(.22, 1, .36, 1);
+  --notification-offset: -4px;
+  position: relative;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(376px, calc(100vw - 24px));
+  max-height: var(--radix-popover-content-available-height);
+  padding: 8px;
+  border: 1px solid #77a8ad35;
+  border-radius: 12px;
+  background: #142428;
+  color: var(--text);
+  box-shadow: 0 12px 28px #0006;
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.study-notifications[data-side="top"] { --notification-offset: 4px; }
+.study-notifications[data-state="closed"] { pointer-events: none; }
+
+.study-notifications-header {
+  flex: none;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.study-notifications-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.study-notifications-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.study-notifications-heading svg { flex: none; color: var(--mint); }
+.study-notifications :is(a:focus-visible, .study-notifications-body:focus-visible) {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.study-notifications-heading a,
+.study-notifications-more { color: var(--mint); font-size: 12px; }
+.study-notifications-heading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding-inline: 4px;
+  border-radius: 6px;
+}
+.study-notifications-header p {
+  margin: 4px 0 0;
+  color: #bdccce;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.study-notifications-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.study-notifications-list { margin: 0; padding: 0; list-style: none; }
+.study-notifications-list li + li { border-top: 1px solid var(--line); }
+.study-notifications-item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 6px;
+  transition: background-color 140ms ease-out;
+}
+.study-notifications-item:hover,
+.study-notifications-item:focus-visible { background: #9be2ce15; }
+.study-notifications .notification-date { min-height: 48px; font-size: 11px; }
+.study-notifications .notification-date strong { line-height: 1.2; }
+.study-notifications-copy { display: grid; gap: 4px; min-width: 0; }
+.study-notifications-copy strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 550;
+}
+.study-notifications-subject,
+.study-notifications-due { color: #bdccce; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.study-notifications-due { color: #9fcac0; }
+.study-notifications-due[data-urgent="true"] { color: #e9b18d; }
+.study-notifications-empty { margin: 0; padding: 16px 12px; color: #bdccce; font-size: 13px; line-height: 1.5; }
+.study-notifications-more { display: block; padding: 12px; border-top: 1px solid var(--line); text-align: center; }
+.study-notifications-heading a:hover,
+.study-notifications-more:hover { text-decoration: underline; }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .study-notifications-heading a { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .study-notifications[data-state="open"] { animation: study-notification-enter 180ms var(--notification-motion-ease) both; }
+  .study-notifications[data-state="closed"] { animation: study-notification-exit 150ms var(--notification-motion-ease) both; }
+  @keyframes study-notification-enter {
+    from { opacity: 0; transform: translateY(var(--notification-offset)) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes study-notification-exit {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(var(--notification-offset)) scale(.97); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .study-notifications-item { transition: none; }
+}

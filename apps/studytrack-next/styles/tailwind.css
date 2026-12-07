@@ -5,3 +5,27 @@
 @config "../tailwind.config.cjs";
 @source "../app";
 @source "../components";
+
+:root {
+  --stm-workspace-background: #0e1519;
+  --stm-workspace-surface: #152329;
+  --stm-workspace-raised: #192c31;
+  --stm-workspace-input: #101c21;
+  --stm-workspace-border: #30434a;
+  --stm-workspace-secondary: #b0c6c9;
+  --stm-workspace-accent: #a8d7c5;
+  --stm-priority-high: #d3aa86;
+  --stm-priority-low: #9dbba2;
+  --stm-past-due: #e89595;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes study-date-enter {
+    from { opacity: 0; transform: translateY(var(--study-date-offset)) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes study-date-exit {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(var(--study-date-offset)) scale(.97); }
+  }
+}

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Dashboard } from "@/components/workspace/dashboard";
 import { accountProfile } from "@/server/auth/profile";
+import "@/styles/workspace-dashboard.css";
 
 export const metadata = { title: "Dashboard — StudyTrack Manager" };
 

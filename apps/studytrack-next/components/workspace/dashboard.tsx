@@ -1,74 +1,251 @@
 "use client";
 
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, ListTodo, Play } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties } from "react";
-import { atDate, byDue, complete, daysUntil, dueLabel, upcomingTasks } from "@/domain/study/planning";
-import { FocusPanel } from "./focus-clock";
-import { CalendarPanel } from "./calendar";
+import { useMemo, useState, type CSSProperties } from "react";
+import { addDays, atDate, byDue, complete, daysUntil, dueLabel, shortDate } from "@/domain/study/planning";
+import { monthBounds, shiftMonth, tasksByDueDate, weekdays } from "@/domain/study/calendar";
+import type { Task } from "@/domain/study/schema";
+import { useResumableFocus } from "./focus-clock";
 import { AddAssignment } from "./assignment-dialog";
-import { DeadlineRow, Heading, LoadingPlan, StepToggle } from "./task-elements";
+import { DateBlock, LoadingPlan, StepToggle, taskHref } from "./task-elements";
 import { useWorkspace } from "./state";
 
 export function Dashboard({ firstName }: { firstName: string }) {
-  const { state, plan, today } = useWorkspace();
-  const active = state?.tasks.filter((item) => !complete(item)) ?? [];
+  const { state, today } = useWorkspace();
+  const resumableFocus = useResumableFocus();
+  const active = state?.tasks.filter((task) => !complete(task)).sort(byDue) ?? [];
   const steps = state?.tasks.flatMap((task) => task.steps) ?? [];
-  const done = steps.filter((item) => item.done).length;
-  const focus = state?.sessions.filter((session) => session.date === today).reduce((sum, item) => sum + item.minutes, 0) ?? 0;
-  const upcoming = state && today ? upcomingTasks(state.tasks, today, 7) : [];
-  const deadlines = active.toSorted(byDue).slice(0, 4);
-  const pending = active.toSorted(byDue).filter((task) => task.steps.some((step) => !step.done)).slice(0, 4);
+  const done = steps.filter((step) => step.done).length;
+  const focus = state?.sessions.reduce((sum, session) => sum + (session.date === today ? session.minutes : 0), 0) ?? 0;
+  const pastDue: Task[] = [];
+  const deadlines: { task: Task; remaining: number }[] = [];
+  const pending: { task: Task; step: Task["steps"][number]; remaining: number }[] = [];
+  let dueThisWeek = 0;
+  let upcomingSteps = 0;
+  if (today) {
+    for (const task of active) {
+      if (task.due < today) {
+        pastDue.push(task);
+        continue;
+      }
+      const remaining = daysUntil(task.due, today);
+      if (remaining <= 7) dueThisWeek++;
+      if (deadlines.length < 4) deadlines.push({ task, remaining });
+      const unfinished = task.steps.filter((step) => !step.done);
+      upcomingSteps += unfinished.length;
+      if (unfinished.length && pending.length < 4) pending.push({ task, step: unfinished[0], remaining });
+    }
+  }
   const progress = steps.length ? Math.round(done * 100 / steps.length) : 0;
-  const label = state && today ? atDate(today).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).toUpperCase()
+  const label = today ? atDate(today).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).toUpperCase()
     : "YOUR DAY, WITH A LITTLE DIRECTION";
 
   return (
-    <>
-      <Heading label={label} title={<>A fresh start, <em>{firstName.split(" ")[0]}.</em></>}>
-        You don’t have to do it all. Just take the next step.
-      </Heading>
-      <div className="summary-grid">
-        <article className="summary-card"><span>Active assignments <span className="stat-icon">▤</span></span><strong id="active-stat">{state ? active.length : "—"}</strong><small className="muted">One step at a time</small></article>
-        <article className="summary-card"><span>Due this week <span className="stat-icon">◷</span></span><strong id="due-stat">{state ? upcoming.length : "—"}</strong><small className="muted">Keep your next deadline in sight</small></article>
-        <article className="summary-card"><span>Steps completed <span className="stat-icon">✓</span></span><strong id="completed-stat">{state ? done : "—"}</strong><small className="positive" id="completed-caption">{state ? `of ${steps.length} planned steps · every one counts` : "Every small win matters"}</small></article>
-        <article className="summary-card"><span>Focus time today <span className="stat-icon">◎</span></span><strong id="focus-stat">{focus} <small>min</small></strong><small className="muted">Make a little room for deep work</small></article>
+    <div className="dashboard-v1">
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">{label}</span>
+          <h1>A fresh start, <em>{firstName.split(" ")[0]}.</em></h1>
+          <p>You don’t have to do it all. Just take the next step.</p>
+        </div>
+        <div className="dashboard-v1-actions">
+          <Link className="btn btn-outline btn-small dashboard-v1-focus-link" href="/focus">
+            <Play size={16} aria-hidden="true" /> {resumableFocus ? "Resume focus" : "Start focus"}
+          </Link>
+          <AddAssignment />
+        </div>
       </div>
-      <section className="plan-promo" data-plan-promo hidden={!state || plan !== "free"}>
-        <div><span className="eyebrow">A LITTLE MORE ROOM TO STUDY</span><h2>Make space for more progress.</h2>
-          <p>Pro gives you up to 100 assignments and keeps a longer record of your focus sessions. Ultra adds deeper workload insights across your subjects.</p></div>
-        <Link className="btn btn-white btn-small" href="/subscription">Explore Pro &amp; Ultra <span aria-hidden="true">→</span></Link>
+      <section className="dashboard-v1-stats" aria-label="Study overview">
+        <div className="dashboard-v1-stat">
+          <h2>This week</h2>
+          <strong id="due-stat">{state ? dueThisWeek : "—"} <small>due</small></strong>
+          <span><span id="active-stat">{state ? active.length : "—"}</span> active assignments</span>
+        </div>
+        <div className="dashboard-v1-stat dashboard-v1-progress">
+          <div className="dashboard-v1-ring" id="progress-ring" style={{ "--progress": progress + "%" } as CSSProperties}>
+            <span id="progress-percent">{state ? progress + "%" : "—"}</span>
+          </div>
+          <div>
+            <h2>Study progress</h2>
+            <strong><span id="completed-stat">{state ? done : "—"}</span>{state && <> / {steps.length}</>}</strong>
+            <span id="completed-caption">Steps completed</span>
+          </div>
+        </div>
+        <div className="dashboard-v1-stat">
+          <h2>Focus today</h2>
+          <strong id="focus-stat">{state ? focus : "—"} <small>min</small></strong>
+          <span>{state && focus === 0 ? "Ready for a session" : "Recorded focus time"}</span>
+        </div>
       </section>
-      <div className="dashboard-grid">
-        <section className="panel next-panel">
-          <div className="panel-top"><div><h2>Your next small steps</h2><p className="muted text-sm">A little direction for the day ahead.</p></div><Link href="/planner" className="text-sm text-mint">View planner</Link></div>
-          <div id="next-steps" className="next-steps">
-            {!state ? <LoadingPlan /> : pending.length ? pending.map((task) => {
-              const step = task.steps.find((item) => !item.done);
-              if (!step) return null;
-              return <div className="next-step" key={task.id}><StepToggle step={step} task={task} />
-                <div><strong>{step.title}</strong><small>{task.subject} · {step.minutes} min</small></div>
-                <span className={`deadline-badge ${daysUntil(task.due, today) <= 1 ? "urgent" : ""}`}>{dueLabel(task.due, today)}</span></div>;
-            }) : <div className="empty-state"><strong>A little breathing room.</strong><p>All your planned steps are complete.</p>
-              <AddAssignment className="btn btn-outline btn-small">Add an assignment</AddAssignment></div>}
-          </div>
-        </section>
-        <FocusPanel dashboard />
-        <section className="panel" id="deadlines"><div className="panel-top"><h2>On the horizon</h2><span className="eyebrow">UPCOMING DEADLINES</span></div>
-          <div id="deadline-list">{state && (deadlines.length ? deadlines.map((task) => <DeadlineRow key={task.id} task={task} dashboard />)
-            : <p className="muted text-sm">No upcoming deadlines. Enjoy the space.</p>)}</div>
-        </section>
-        <section className="panel progress-panel">
-          <div className="panel-top"><h2>Your progress</h2><span className="muted">◌</span></div>
-          <div className="progress-ring" id="progress-ring" style={{ "--progress": progress + "%" } as CSSProperties}>
-            <div><strong id="progress-percent">{progress}%</strong><span>steps completed</span></div>
-          </div>
-          <p id="progress-message">{!state ? "A little progress, every day." : progress === 100 ? "You did it. Take a moment to enjoy that." : `${done} small wins. Keep showing up for yourself.`}</p>
-          <Link href="/planner" className="text-sm text-mint">Keep the momentum going</Link>
-        </section>
-        <PlanInsights />
+
+      <div className="dashboard-v1-primary">
+        <div className="dashboard-v1-column">
+          <section className="panel next-panel">
+            <div className="panel-top">
+              <h2>Your next small steps</h2>
+              <Link href="/planner">View planner <ArrowRight size={14} aria-hidden="true" /></Link>
+            </div>
+            <div id="next-steps" className="next-steps">
+              {!state ? <LoadingPlan /> : pending.length ? pending.map(({ task, step, remaining }) => (
+                <div className="next-step" key={task.id}>
+                  <StepToggle step={step} task={task} />
+                  <div><strong>{step.title}</strong><small>{task.subject} · {step.minutes} min</small></div>
+                  <time className="dashboard-v1-step-date" dateTime={task.due} title={dueLabel(task.due, today)}
+                    data-urgent={remaining <= 1 || undefined}>{remaining === 0 ? "Today" : remaining === 1 ? "Tomorrow" : shortDate(task.due)}</time>
+                </div>
+              )) : <div className="empty-state"><strong>A little breathing room.</strong>
+                <p>{pastDue.length ? <>No upcoming steps. See <a href="#dashboard-to-do">To-do</a> for assignments that are past due.</>
+                  : "All your planned steps are complete."}</p>
+                <AddAssignment className="btn btn-outline btn-small">Add an assignment</AddAssignment></div>}
+            </div>
+            {state && <p className="dashboard-v1-steps-footer">
+              {upcomingSteps} upcoming {upcomingSteps === 1 ? "step" : "steps"} remaining
+            </p>}
+          </section>
+
+          <section id="deadlines">
+            <div className="panel-top">
+              <h2>Upcoming deadlines</h2>
+              <Link href="/deadlines">View all <ArrowRight size={14} aria-hidden="true" /></Link>
+            </div>
+            <div id="deadline-list">{state && (deadlines.length ? deadlines.map(({ task, remaining }, index) => {
+              const relative = remaining === 0 ? "Today" : remaining === 1 ? "Tomorrow" : `In ${remaining} days`;
+              return (
+                <Link className="dashboard-v1-deadline" key={task.id} href={taskHref(task, false)}>
+                  <DateBlock date={task.due} />
+                  <div className="dashboard-v1-assignment">
+                    <span className="dashboard-v1-deadline-title">{task.title}</span>
+                    <div className="dashboard-v1-assignment-meta">
+                      <Priority task={task} />
+                      <span>{task.subject}</span>
+                    </div>
+                  </div>
+                  <span className="dashboard-v1-relative" data-nearest={index === 0 || undefined}>{relative}</span>
+                </Link>
+              );
+            }) : <p className="muted text-sm">No upcoming deadlines. Enjoy the space.</p>)}</div>
+          </section>
+        </div>
+        <DashboardSchedule today={today} tasks={state?.tasks} pastDue={pastDue} />
       </div>
-      <CalendarPanel dashboard />
-    </>
+      <PlanInsights />
+    </div>
+  );
+}
+
+function Priority({ task }: { task: Task }) {
+  return <span className={`dashboard-v1-priority ${task.priority.toLowerCase()}`}>{task.priority} priority</span>;
+}
+
+function DashboardSchedule({ today, tasks, pastDue }: { today: string; tasks?: Task[]; pastDue: Task[] }) {
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const selected = selectedDate ?? today;
+  const month = cursor ?? today.slice(0, 7);
+  const first = month ? atDate(month + "-01") : null;
+  const dates = useMemo(() => tasksByDueDate(tasks), [tasks]);
+  const selectedTasks = dates.get(selected) ?? [];
+  const toDo = selected < today ? selectedTasks.filter(complete) : selectedTasks;
+  const bounds = first ? monthBounds(first) : null;
+  const selectedLabel = selected ? atDate(selected).toLocaleDateString("en-US", { dateStyle: "full" }) : "";
+
+  function moveMonth(change: number) {
+    if (!first) return;
+    setCursor(shiftMonth(month, change));
+  }
+
+  return (
+    <div className="dashboard-v1-column">
+      <section id="study-calendar" className="dashboard-v1-utility dashboard-v1-calendar">
+        <div className="panel-top"><h2><CalendarDays size={18} aria-hidden="true" />Calendar</h2></div>
+        <div className="dashboard-v1-month-nav">
+          <button type="button" aria-label="Previous month" disabled={!first} onClick={() => moveMonth(-1)}>
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+          <h3 aria-live="polite">{first?.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h3>
+          <button type="button" aria-label="Next month" disabled={!first} onClick={() => moveMonth(1)}>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="dashboard-v1-calendar-dates">
+          <div className="dashboard-v1-weekdays" aria-hidden="true">
+            {weekdays.map((day) => <span key={day}>{day}</span>)}
+          </div>
+          {bounds && <div className="dashboard-v1-calendar-grid">
+            {Array.from({ length: Math.max(35, bounds.cells) }, (_, index) => {
+              const date = addDays(index - bounds.offset, month + "-01");
+              const day = atDate(date);
+              const due = dates.get(date) ?? [];
+              const fullDate = day.toLocaleDateString("en-US", { dateStyle: "full" });
+              const description = due.length ? `, ${due.length} ${due.length === 1 ? "assignment" : "assignments"} due` : "";
+              return (
+                <button key={date} type="button" aria-label={fullDate + description} aria-pressed={selected === date}
+                  aria-current={date === today ? "date" : undefined} data-outside={!date.startsWith(month + "-") || undefined}
+                  aria-controls="dashboard-to-do" onClick={() => setSelectedDate(date)}>
+                  <span className="dashboard-v1-date-number">{day.getDate()}</span>
+                  <span className="dashboard-v1-day-dots" aria-hidden="true">
+                    {[...new Set(due.map((task) => task.priority))].map((priority) =>
+                      <i key={priority} className={`dashboard-v1-priority ${priority.toLowerCase()}`} />)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>}
+        </div>
+        <div className="dashboard-v1-calendar-footer">
+          <Link href="/calendar">Open calendar <ArrowRight size={14} aria-hidden="true" /></Link>
+        </div>
+      </section>
+      <section className="dashboard-v1-utility dashboard-v1-todo" id="dashboard-to-do">
+        <div className="panel-top">
+          <h2><ListTodo size={18} aria-hidden="true" />To-do</h2>
+          <Link href="/planner">View planner <ArrowRight size={14} aria-hidden="true" /></Link>
+        </div>
+        {pastDue.length > 0 && (
+          <div className="dashboard-v1-past-due">
+            <h3>Past due</h3>
+            <ul className="dashboard-v1-todo-list">
+              {pastDue.map((task) => {
+                const step = task.steps.find((item) => !item.done);
+                return <li key={task.id} className="dashboard-v1-past-due-row">
+                  {step && <StepToggle step={step} task={task} />}
+                  <Link href={taskHref(task)}>
+                    <span className="dashboard-v1-deadline-title">{task.title}</span>
+                    <span className="dashboard-v1-assignment-meta">
+                      <span>{task.subject}</span>
+                      <Priority task={task} />
+                      <time dateTime={task.due}>Due {shortDate(task.due)}</time>
+                    </span>
+                    {step && <span className="dashboard-v1-assignment-meta">Next step: {step.title} · {step.minutes} min</span>}
+                  </Link>
+                </li>;
+              })}
+            </ul>
+          </div>
+        )}
+        {selected && <div aria-live="polite">
+          {selected !== today ? <p className="dashboard-v1-todo-date">{selectedLabel}</p>
+            : pastDue.length > 0 && <h3>Today</h3>}
+          {!tasks ? <LoadingPlan /> : toDo.length ? (
+            <ul className="dashboard-v1-todo-list">
+              {toDo.map((task) => (
+                <li key={task.id}>
+                  <Link href={taskHref(task)}>
+                    <span className="dashboard-v1-deadline-title">{task.title}</span>
+                    <span className="dashboard-v1-assignment-meta">
+                      <span>{task.subject}</span>
+                      <Priority task={task} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p>{selected === today ? "Nothing due today."
+            : (selectedTasks.length ? "See Past due for assignments on this date." : "Nothing due on this date.")}</p>}
+        </div>}
+      </section>
+    </div>
   );
 }
 
