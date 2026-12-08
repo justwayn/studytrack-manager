@@ -3,8 +3,9 @@
 import { ArrowRight, CalendarDays, CircleAlert, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { nextWeekStart } from "@/domain/study/calendar";
 import { addDays, atDate, byDue, complete, daysUntil, dueLabel, shortDate } from "@/domain/study/planning";
-import type { Task } from "@/domain/study/schema";
+import { assignmentProgress, type Task } from "@/domain/study/schema";
 import { PlannerFocus } from "./planner-focus";
 import { Heading, LoadingPlan, PriorityLabel, ProgressBar, taskHref } from "./task-elements";
 import { useWorkspace } from "./state";
@@ -39,8 +40,8 @@ export function DeadlinesPage() {
     const sections = upcomingLabels.map((label) => ({ label, tasks: [] as Task[] }));
     if (today) {
       const tomorrow = addDays(1, today);
-      const nextMonday = addDays(7 - (atDate(today).getDay() + 6) % 7, today);
-      const followingMonday = addDays(7, nextMonday);
+      const nextMonday = nextWeekStart(today);
+      const followingMonday = nextWeekStart(nextMonday);
       for (const task of upcoming) {
         const index = task.due === today ? 0 : task.due === tomorrow ? 1
           : task.due < nextMonday ? 2 : task.due < followingMonday ? 3 : 4;
@@ -105,7 +106,7 @@ function DeadlineCard({ task, today, nearest, completed }: {
   const overdue = !completed && task.due < today;
   const next = nearest ? task.steps.find((step) => !step.done) : undefined;
   const done = task.steps.filter((step) => step.done).length;
-  const progress = task.steps.length ? Math.round(done / task.steps.length * 100) : 0;
+  const progress = assignmentProgress(task, done);
   const openPlan = (
     <Link className="deadlines-link deadline-plan-link" href={taskHref(task)} aria-label={`Open plan for ${task.title}`}>
       Open plan <ArrowRight size={14} aria-hidden="true" />

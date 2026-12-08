@@ -107,6 +107,9 @@
   background: var(--assignment-surface);
 }
 .assignment-form .form-actions .btn { min-height: 44px; }
+.assignment-edit-conflicts { font-size: 13px; overflow-wrap: anywhere; }
+.assignment-edit-conflicts li + li { margin-block-start: 8px; }
+.assignment-edit-conflicts p { margin-block: 4px 0; }
 .assignment-form #form-error { margin: 8px 0 0; font-size: 13px; }
 .assignment-form[data-closing] > :is(form, button) { pointer-events: none; }
 

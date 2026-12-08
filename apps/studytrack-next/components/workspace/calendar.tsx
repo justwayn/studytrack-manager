@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { monthBounds, shiftMonth, tasksByDueDate, unfinishedStepsByDate, weekdays } from "@/domain/study/calendar";
 import { addDays, atDate, complete, dueLabel } from "@/domain/study/planning";
-import type { Step, Task } from "@/domain/study/schema";
+import { assignmentProgress, type Step, type Task } from "@/domain/study/schema";
 import { AddAssignment } from "./assignment-dialog";
 import { LoadingPlan, PriorityLabel, ProgressBar, taskHref } from "./task-elements";
 import { useWorkspace } from "./state";
@@ -28,7 +28,7 @@ function taskStatus(task: Task, today: string) {
 function AssignmentDetails({ task, today }: { task: Task; today: string }) {
   const status = taskStatus(task, today);
   const stepsDone = task.steps.filter((step) => step.done).length;
-  const progress = task.steps.length ? Math.round(100 * stepsDone / task.steps.length) : 0;
+  const progress = assignmentProgress(task, stepsDone);
 
   return (
     <div className="study-calendar-details">

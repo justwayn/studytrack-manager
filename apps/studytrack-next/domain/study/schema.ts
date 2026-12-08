@@ -45,7 +45,10 @@ const task = z.looseObject({
   steps: z.array(step).max(40).refine(unique),
   completedWithoutSteps: z.boolean().optional(),
 });
-const session = z.looseObject({ id, date, minutes: z.number().int().min(1).max(180) });
+const session = z.looseObject({
+  id, date, minutes: z.number().int().min(1).max(180),
+  completedAt: z.number().int().min(0).max(8_640_000_000_000_000).optional().catch(undefined),
+});
 
 export const studyWeekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 const studyTime = z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/);
@@ -76,6 +79,12 @@ export type TaskFields = Pick<Task, "title" | "subject" | "type" | "due" | "prio
 export const complete = (task: Task) => task.steps.length
   ? task.steps.every((step) => step.done)
   : task.completedWithoutSteps === true;
+
+export function assignmentProgress(task: Task, completedSteps: number) {
+  if (task.steps.length) return Math.round(completedSteps * 100 / task.steps.length);
+  return complete(task) ? 100 : 0;
+}
+
 export const activeAssignmentCount = (tasks: Task[]) => tasks.filter((task) => !complete(task)).length;
 
 export function assignmentLimitMessage(plan: Plan) {

@@ -16,10 +16,11 @@ const hooks = registerHooks({
   },
 });
 const { filterTasks, planStudySteps, schedule, studyRoutineConflicts } = await import("../domain/study/planning.ts");
+const { nextWeekStart } = await import("../domain/study/calendar.ts");
 const { suggestScheduleRecovery } = await import("../domain/study/recovery.ts");
 const { studyReminders, defaultReminderPreferences } = await import("../domain/study/reminders.ts");
 const { dailyStudyMinutes } = await import("../domain/study/routine.ts");
-const { studyRoutineSchema, reminderPreferencesSchema, plannerSortSchema } = await import("../domain/study/schema.ts");
+const { assignmentProgress, studyRoutineSchema, reminderPreferencesSchema, plannerSortSchema } = await import("../domain/study/schema.ts");
 hooks.deregister();
 
 const today = "2026-12-06";
@@ -38,6 +39,21 @@ const window = (start, end) => ({ start, end });
 const hour = window("18:00", "19:00");
 const workspace = (studyRoutine, ...tasks) => ({ tasks, studyRoutine, sessions: [] });
 const dates = (steps) => steps.map(({ date }) => date);
+
+test("deadline weeks run from Monday through Sunday across month and year changes", () => {
+  for (const [day, nextMonday] of [
+    ["2026-12-11", "2026-12-14"], ["2026-12-13", "2026-12-14"], ["2026-12-14", "2026-12-21"],
+    ["2026-01-30", "2026-02-02"], ["2025-12-28", "2025-12-29"], ["2026-12-31", "2027-01-04"],
+  ]) assert.equal(nextWeekStart(day), nextMonday);
+});
+
+test("assignment progress respects explicit completion for an empty checklist", () => {
+  assert.equal(assignmentProgress(assignment([]), 0), 0);
+  assert.equal(assignmentProgress(assignment([], { completedWithoutSteps: true }), 0), 100);
+  const steps = [step("first", 20, today, { done: true }), step("second", 30)];
+  assert.equal(assignmentProgress(assignment(steps, { completedWithoutSteps: true }), 1), 50);
+  assert.equal(assignmentProgress(assignment(steps.map((item) => ({ ...item, done: true }))), 2), 100);
+});
 
 test("reminders group by assignment, calculate unfinished effort, and update stale dates and completion", () => {
   const overlapping = assignment([step("Today", 25), step("Missed", 35, missed), step("Done", 240, missed, { done: true })],

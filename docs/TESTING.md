@@ -10,7 +10,7 @@ Run only when authorized. Use the [local fixture setup](migration/LOCAL_DEVELOPM
 | `npm --prefix apps/studytrack-next run build:local` | Build with isolated local settings. |
 | `npm --prefix apps/studytrack-next run lint` and `npm --prefix apps/studytrack-next run typecheck` | ESLint and generated Next route types plus strict TypeScript. |
 | `npm --prefix apps/studytrack-next run test:identity`, `test:google`, `test:workspace`, `test:billing` | Individual suites after the fixture build. |
-| `node --test apps/studytrack-next/tests/study-planning.mjs` | Personalized scheduling and weekly capacity tests without a database or browser. |
+| `node --test apps/studytrack-next/tests/study-planning.mjs` | Study planning, weekly capacity, deadline boundaries and assignment progress without a database or browser. |
 | `node tests/identity.mjs --phase7` from the app directory | Historical audit runner using the fixture harness. See the [audit](migration/PHASE_7_AUDIT.md) for environment and scope. |
 
 Suite sources are in [tests/](../apps/studytrack-next/tests/). Coverage includes password and OTP flows, session revocation, signed Google claims and callback association, workspace isolation and revisions, quotas and concurrent last-slot saves, checklist/date and focus flows, and Stripe checkout/webhook/reconciliation with local transport. Screenshots may be collected with `STUDYTRACK_TEST_SCREENSHOTS` as described in the [app README](../apps/studytrack-next/README.md). The legacy standalone scripts require the correct runtime and authentication context. See [legacy test plan](migration/TEST_PLAN.md).
@@ -31,6 +31,51 @@ Suite sources are in [tests/](../apps/studytrack-next/tests/). Coverage includes
 | Subscriptions | Check Free fallback, checkout ownership, retries, reconciliation, and entitlement changes with fixture or approved Stripe sandbox data. Confirm hosted Free MVP leaves billing disabled. |
 
 ## Evidence status
+
+### F7.1 functional acceptance audit · 2026-12-08
+
+Audited `improvement/features` at `1df5264`. The starting tree was clean and matched the local `origin/improvement/features` tracking ref. Production acceptance used Node 24.14.1, headless Chromium in `Asia/Manila`, PHP 8.4.1 and fresh socket-only MySQL 8.4.11 databases. SMTP, Google and Stripe used local fixture transports. The owner's persistent database was untouched. Live provider delivery, hosted behavior and deployment remain unverified for this revision.
+
+| Student workflow | Verified coverage |
+| --- | --- |
+| Sign up and return to the account | OTP registration, verification and resend, password sign-in and reset, session expiry and logout, Google callback and account association with the local transport, profile and avatar ownership, and saved workspace after sign-in. |
+| Turn an assignment into a study plan | Creation, metadata and priority edits, checklist names, estimates, order and removal, manual dates, automatic reset and rebuild, priority sort after reload, and completion, reopen and deletion. Free, Pro and Ultra boundaries, downgrade behavior and concurrent last-slot saves exercised. |
+| Plan around available time | Routine persistence, overnight and week-boundary capacity, advisory overloads, scheduling before the deadline when feasible, and recovery preview, dismissal, atomic approval and revision conflicts. Followed a missed-step reminder into recovery using overnight capacity. Verified the recovered date in Dashboard, Calendar and Upcoming Deadlines, the unchanged manual date and assignment deadline, and the bell update after saving a preference. |
+| Work from the plan and review progress | One fresh registration continued through assignment creation, a checklist estimate edit, contextual Focus, Dashboard focus minutes and step completion, Calendar removal of the finished step and updated Upcoming Deadlines progress. Account isolation and independent preference saves were also exercised. |
+
+Passed `npm run test:next` (isolated production build and identity, Google, workspace and billing suites), `npm --prefix apps/studytrack-next run lint`, `npm --prefix apps/studytrack-next run typecheck`, `node --test apps/studytrack-next/tests/study-planning.mjs` (13 tests), `node --test apps/studytrack-next/tests/hosted-config.mjs` (1), and `git diff --check`. Targeted Chromium checks reused the production fixture harness with a fixed browser date and a one-time simulated Focus save failure.
+
+#### Verified findings
+
+**P0 — Release blockers.** None observed in the disposable acceptance runs.
+
+**P1 — Retrying an assignment edit can silently overwrite another tab's saved changes.** Open the same assignment editor in two tabs. Save a Notes change in tab A. Change only Subject in tab B, save, and click Save changes again after the `409` message. Expected the retry to preserve A's Notes or require review of the latest assignment. Actual the retry returned `200`, saved B's Subject and restored the stale Notes value. Keep the draft tied to its original assignment values and either reconcile field-level changes against current data or require reopening after a relevant conflict. [Assignment dialog](../apps/studytrack-next/components/workspace/assignment-dialog.tsx#L94) · [Conflict refresh](../apps/studytrack-next/components/workspace/state.tsx#L170)
+
+**P1 — A temporary save failure can lose a finished Focus Session.** Start a one-minute timer and make its first completion save return `503`. Restore normal responses and reload. Expected the finished session to remain pending and be recoverable once saves work again. Actual the timer stayed at `00:00` with Start focus, history and totals omitted the session, and the page offered no retry. Persist the pending completion by timer ID and retry transient failures or expose a retry action that writes the same ID. [Focus clock](../apps/studytrack-next/components/workspace/focus-clock.tsx#L109) · [Focus controls](../apps/studytrack-next/components/workspace/focus-page.tsx#L178)
+
+**P2 — Dashboard and Upcoming Deadlines use different meanings of “This week.”** On Friday, December 11, create an active assignment due Monday, December 14. Expected consistent calendar-week meanings across pages or an explicit rolling range on Dashboard. Actual the assignment incremented Dashboard's This week count and appeared under Next week in Upcoming Deadlines. Give the Dashboard metric a rolling-window label or share the calendar-week boundary. [Dashboard count](../apps/studytrack-next/components/workspace/dashboard.tsx#L29) · [Deadline groups](../apps/studytrack-next/components/workspace/overview-pages.tsx#L40)
+
+**P2 — Recent Focus history can omit the most recently saved session.** With 31 sessions saved on the same local day in chronological insertion order, open Focus. Expected the newest 30 with the latest session first. Actual it listed entries 1–30 oldest-first and omitted entry 31. Use append order to resolve equal dates before applying the 30-entry limit. [Focus history](../apps/studytrack-next/components/workspace/focus-page.tsx#L238)
+
+**P2 — A completed assignment with no checklist shows an empty progress bar in Upcoming Deadlines.** Mark an assignment with no steps complete and open it from the Completed deadline filter. Expected a completion cue consistent with Planner or an explicit no-checklist state. Actual the deadline card showed Completed alongside a progress bar reporting 0%, while Planner reported 100%. Derive the completed-state progress from the assignment status or omit checklist progress when there are no steps. [Deadline card](../apps/studytrack-next/components/workspace/overview-pages.tsx#L104) · [Planner progress](../apps/studytrack-next/components/workspace/planner.tsx#L199)
+
+**P3 — Optional improvements.** None recorded. The findings above were reproduced in Chromium with disposable fixtures. No application fixes were made in this audit.
+
+#### F7.1 remediation verification · 2026-12-08
+
+Reproduced all five findings against the pre-fix production build at `1df5264` before running the corresponding checks on the remediated build.
+
+| Finding | Regression evidence |
+| --- | --- |
+| Concurrent assignment saves | With editors open in two tabs, the stale save received `409`. Retrying kept the first tab's notes and deadline, the second tab's subject, and the saved manual step date. When both tabs changed Notes, the editor showed both versions and required an explicit choice. Both choices were verified. |
+| Failed Focus completion | A simulated `503` left the completed timer ready to retry after reload. Switching accounts in the same browser exposed neither the pending timer nor its minutes in the second account. Repeated failures, a rapid double-click, and a response lost after the server committed resulted in exactly one saved session and one minute on Dashboard. |
+| Deadline weeks | Verified Friday to Monday, Sunday to Monday, month-end and year-end with a fixed Manila browser clock. Dashboard counts due dates from today through Sunday. Upcoming Deadlines uses a Monday boundary and continues to label an imminent Monday as Tomorrow when viewed on Sunday. |
+| Recent Focus history | Verified the 30-entry limit after sorting 34 same-day sessions, including 31 legacy records, completion timestamps saved out of order, and equal timestamps. |
+| Checklist-free completion | Marked a checklist-free assignment complete and verified 100% in Planner, Upcoming Deadlines and Calendar. Domain checks also covered an active empty checklist and partial completion. |
+
+The browser checks run in the existing workspace suite with disposable accounts and MySQL. Focus recovery depends on the pending timer remaining in the same browser's account-scoped storage.
+
+Passed `npm run test:next` (isolated production build, identity, Google, workspace and billing), `npm --prefix apps/studytrack-next run lint`, `npm --prefix apps/studytrack-next run typecheck`, `node --test apps/studytrack-next/tests/study-planning.mjs apps/studytrack-next/tests/hosted-config.mjs` (15 domain tests and one configuration test), and `git diff --check`. Used Node 24.14.1, PHP 8.4.1, headless Chromium and disposable MySQL 8.4.11. SMTP, Google and Stripe used local fixture transports. The owner's persistent database was untouched.
 
 ### F4 reminders and F5 assignment priority
 

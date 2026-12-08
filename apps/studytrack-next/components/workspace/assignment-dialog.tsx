@@ -10,6 +10,11 @@ import { priorities, taskTypes, type Task, type TaskFields } from "@/domain/stud
 import { useWorkspace } from "./state";
 
 const priorityTones = { Medium: "amber", High: "coral", Low: "mint" } as const;
+const fieldLabels = {
+  title: "Assignment title", subject: "Subject", type: "Assignment type", due: "Due date", priority: "Priority", notes: "Notes",
+} satisfies Record<keyof TaskFields, string>;
+const editableFields = Object.keys(fieldLabels) as (keyof TaskFields)[];
+type FieldConflict = { field: keyof TaskFields; saved: string; draft: string };
 
 const OpenAssignment = createContext<(task?: Task, onCreated?: () => void, focusPriority?: boolean) => void>(() => {});
 
@@ -45,6 +50,7 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
   const returnToEditor = useRef(false);
   const deleted = useRef(false);
   const [formError, setFormError] = useState("");
+  const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -91,7 +97,7 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
     return () => { active = false; };
   }, [closing, confirmDelete]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>, resolution?: "saved" | "draft") {
     event.preventDefault();
     if (busy || closing) return;
     const values = new FormData(event.currentTarget);
@@ -107,6 +113,7 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
     }
     setInvalid({ title: false, subject: false });
     setFormError("");
+    const latestConflicts: FieldConflict[] = [];
     const error = await mutate((draft) => {
       if (!task) {
         const created = newTask(fields, today);
@@ -117,10 +124,24 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
       const index = draft.tasks.findIndex((item) => item.id === task.id);
       if (index < 0) throw new Error("Assignment no longer exists.");
       const old = draft.tasks[index];
-      const updated = { ...old, ...fields };
-      if (old.due !== fields.due) updated.steps = planStudySteps(updated, draft, today, { keepMissed: true });
+      const updated = { ...old };
+      for (const field of editableFields) {
+        const intended = fields[field];
+        const saved = old[field];
+        if (intended === task[field].trim() || intended === saved) continue;
+        if (saved !== task[field]) {
+          latestConflicts.push({ field, saved, draft: intended });
+          if (resolution === "saved") continue;
+        }
+        Object.assign(updated, { [field]: intended });
+      }
+      if (latestConflicts.length && (!resolution || JSON.stringify(latestConflicts) !== JSON.stringify(conflicts))) {
+        throw new Error("Another tab changed the same fields. Review the saved values and your draft before saving.");
+      }
+      if (old.due !== updated.due) updated.steps = planStudySteps(updated, draft, today, { keepMissed: true });
       draft.tasks[index] = updated;
     }, task ? "Your plan has been updated." : "Your next chapter has a plan.");
+    setConflicts(latestConflicts);
     if (error) setFormError(error);
     else {
       if (!task) onCreated?.();
@@ -181,7 +202,11 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
       <span className="eyebrow">MAKE ROOM FOR YOUR NEXT SMALL WIN</span>
       <h2 id="task-dialog-title">{task ? <>A little <em>adjustment.</em></> : <>Create a <em>study plan.</em></>}</h2>
       {create && <p id="assignment-intro">Start with the details. We’ll help you break it down.</p>}
-      <form id="task-form" onSubmit={submit} aria-busy={busy || undefined}>
+      <form id="task-form" onSubmit={(event) => {
+        const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        const choice = submitter instanceof HTMLButtonElement ? submitter.value : "";
+        void submit(event, choice === "saved" || choice === "draft" ? choice : undefined);
+      }} aria-busy={busy || undefined}>
         <input type="hidden" name="id" value={task?.id ?? ""} />
         <FloatingField label="Assignment title" name="title" defaultValue={task?.title} required maxLength={100}
           aria-invalid={invalid.title || undefined} aria-describedby={invalid.title ? "form-error" : undefined}
@@ -206,6 +231,15 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
             ? "We’ll create a suggested checklist you can adjust as you go."
             : "Your checklist stays intact. Changing the deadline updates the dates for remaining steps."}</span>
         </p>
+        {conflicts.length > 0 && <section className="assignment-edit-conflicts" aria-label="Conflicting assignment changes">
+          <ul>
+            {conflicts.map(({ field, saved, draft }) => <li key={field}>
+              <strong>{fieldLabels[field]}</strong>
+              <p>Saved value · {saved || "(empty)"}</p>
+              <p>Your draft · {draft || "(empty)"}</p>
+            </li>)}
+          </ul>
+        </section>}
         <div className="form-actions">
           {task && <button ref={deleteTrigger} type="button" className="text-button" disabled={busy || closing} onClick={() => {
             setFormError("");
@@ -214,6 +248,10 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
           }}>Delete assignment</button>}
           <button type="button" className="btn btn-outline btn-small" data-close-task onClick={() => dismiss()}>Cancel</button>
           <button type="submit" className="btn btn-white btn-small" id="save-task" disabled={busy || closing}>{task ? "Save changes" : "Create study plan"}</button>
+          {conflicts.length > 0 && <>
+            <button type="submit" value="saved" className="btn btn-outline btn-small" disabled={busy || closing}>Keep saved values and save</button>
+            <button type="submit" value="draft" className="btn btn-white btn-small" disabled={busy || closing}>Use my values and save</button>
+          </>}
         </div>
       </form>
       <p id="form-error" role="alert" className="negative" hidden={!formError}>{formError}</p>

@@ -1,7 +1,13 @@
-import { atDate, dateKey } from "./planning";
+import { addDays, atDate, dateKey } from "./planning";
 import type { Step, Task } from "./schema";
 
 export const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function nextWeekStart(date: string) {
+  // Deadline groups use Monday through Sunday in the student's local calendar.
+  const daysSinceMonday = (atDate(date).getDay() + 6) % 7;
+  return addDays(7 - daysSinceMonday, date);
+}
 
 export function monthBounds(first: Date) {
   const offset = first.getDay();

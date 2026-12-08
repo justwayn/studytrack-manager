@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { StepDatePicker } from "@/components/shared/date-picker";
 import { FormSelect } from "@/components/shared/form-select";
 import { complete, daysUntil, dueLabel, filterTasks, newStudyStep, planStudySteps, shortDate, studyRoutineConflicts, type StudyRoutineConflict } from "@/domain/study/planning";
-import type { Step, Task, Workspace } from "@/domain/study/schema";
+import { assignmentProgress, type Step, type Task, type Workspace } from "@/domain/study/schema";
 import { AddAssignment, useAssignmentDialog } from "./assignment-dialog";
 import { ChecklistEditor } from "./checklist-editor";
 import { PlannerFocus } from "./planner-focus";
@@ -198,7 +198,7 @@ function Assignment({ task, expanded, onToggle, draft, onDraftChange, conflict }
   const editChecklistButton = useRef<HTMLButtonElement>(null);
   const done = complete(task);
   const count = task.steps.filter((step) => step.done).length;
-  const progress = done ? 100 : task.steps.length ? Math.round(count / task.steps.length * 100) : 0;
+  const progress = assignmentProgress(task, count);
   const remainingMinutes = task.steps.reduce((total, step) => total + (step.done ? 0 : step.minutes), 0);
   const blocked = done && atAssignmentLimit;
   const quotaNote = blocked ? "assignment-quota-notice" : undefined;

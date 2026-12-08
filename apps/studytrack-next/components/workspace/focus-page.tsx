@@ -177,10 +177,12 @@ function WorkingOn() {
 
 function FocusTimer() {
   const clock = useFocusClock();
+  const { busy } = useWorkspace();
   const seconds = useFocusSeconds();
   const engaged = useResumableFocus();
   const minutes = clock?.timer?.minutes ?? 25;
   const running = clock?.timer?.running ?? false;
+  const waitingToSave = clock?.awaitingSave ?? false;
   const resetDialog = useRef<HTMLDialogElement>(null);
   const resetButton = useRef<HTMLButtonElement>(null);
   const percent = engaged ? Math.max(0, Math.min(100, seconds / (minutes * 60) * 100)) : 0;
@@ -202,11 +204,14 @@ function FocusTimer() {
         </div>
       </div>
       <div className="study-focus-controls">
-        <button id="timer-start" className="btn btn-small study-focus-primary" disabled={!clock?.timer || clock.saving} onClick={clock?.toggle}>
-          <Icon size={17} aria-hidden="true" /> {running ? "Pause focus" : engaged ? "Resume focus" : "Start focus"}
+        <button id="timer-start" className="btn btn-small study-focus-primary"
+          disabled={!clock?.timer || clock.saving || (waitingToSave && busy)} onClick={waitingToSave ? clock?.retrySave : clock?.toggle}>
+          {waitingToSave ? (clock?.saving ? "Saving session…" : "Retry saving session") : <>
+            <Icon size={17} aria-hidden="true" /> {running ? "Pause focus" : engaged ? "Resume focus" : "Start focus"}
+          </>}
         </button>
         <button ref={resetButton} id="timer-reset" className="study-focus-reset" type="button" aria-label="Reset focus timer"
-          aria-haspopup={engaged ? "dialog" : undefined} disabled={!clock?.timer || clock.saving}
+          aria-haspopup={engaged && !waitingToSave ? "dialog" : undefined} disabled={!clock?.timer || clock.saving || waitingToSave}
           onClick={() => {
             if (engaged) resetDialog.current?.showModal();
             else clock?.reset();
@@ -229,7 +234,8 @@ function FocusTimer() {
         </div>
       </dialog>
       <p className="study-focus-note" id="focus-note" role="status">
-        {clock?.saved ? "Session saved. Stretch, breathe, and take a break." : ""}
+        {waitingToSave && !clock?.saving ? "Your completed session is ready to save." :
+          clock?.saved ? "Session saved. Stretch, breathe, and take a break." : ""}
       </p>
     </>
   );
@@ -239,7 +245,10 @@ function FocusHistory() {
   const { state, today } = useWorkspace();
   const total = state?.sessions.reduce((sum, item) => sum + item.minutes, 0) ?? 0;
   const todayTotal = state?.sessions.reduce((sum, item) => sum + (item.date === today ? item.minutes : 0), 0) ?? 0;
-  const recent = state?.sessions.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 30) ?? [];
+  // Stable sorting keeps the last-appended record first when completion times tie.
+  const recent = state?.sessions.toReversed().map((session) => ({
+    session, completedAt: session.completedAt ?? Date.parse(session.date + "T00:00:00"),
+  })).sort((a, b) => b.completedAt - a.completedAt).slice(0, 30).map(({ session }) => session) ?? [];
 
   return (
     <section className="study-focus-history" aria-labelledby="focus-history-title">

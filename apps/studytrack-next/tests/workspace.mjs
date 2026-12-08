@@ -182,6 +182,175 @@ export async function checkWorkspace({ origin, phpOrigin, snapshots, browser, op
   await checkChecklistEditing({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword });
   await checkStepScheduling({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword });
   await checkStudyRoutine({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword });
+  // Earlier browser journeys use the loopback login allowance in this disposable database.
+  await runtimeDb.execute("DELETE FROM studytrack_identity_rates");
+  await checkAcceptanceRemediation({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword });
+}
+
+async function checkAcceptanceRemediation({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword }) {
+  const harness = await openBrowser(origin);
+  const { page, context } = harness;
+  await stableWorkspace(harness, login, otherEmail, otherPassword);
+  const task = { ...sample("concurrent"), title: "Concurrent assignment", steps: [
+    { id: "fixed-step", title: "Manual review", minutes: 25, date: today, done: false, scheduleMode: "manual" },
+  ] };
+  assert.equal((await post(harness, await get(harness), { tasks: [task], sessions: [] })).status(), 200);
+  await page.goto(origin + "/planner");
+  const tab = await context.newPage();
+  await tab.clock.setFixedTime(date);
+  await tab.goto(origin + "/planner");
+
+  async function openEditor(target) {
+    await target.getByRole("button", { name: "Actions for Concurrent assignment" }).click();
+    await target.getByRole("menuitem", { name: "Edit assignment", exact: true }).click();
+    return target.locator("#task-dialog[open]");
+  }
+  const finished = (target) => target.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api" && response.request().method() === "POST");
+  async function saveEditor(target, editor, status, choice = "Save changes") {
+    const request = finished(target);
+    await editor.getByRole("button", { name: choice, exact: true }).click();
+    assert.equal((await request).status(), status);
+    if (status === 200) await editor.waitFor({ state: "hidden" });
+    if (status === 409) await editor.locator("#form-error").getByText(/Your workspace changed/).waitFor();
+  }
+
+  for (const scenario of ["unrelated", "saved", "draft"]) {
+    await page.reload();
+    await tab.reload();
+    const first = await openEditor(page);
+    const second = await openEditor(tab);
+    await first.getByLabel("Notes").fill("Saved notes " + scenario);
+    await first.locator("[name=due]").fill("2026-12-12");
+    await second.getByLabel("Subject", { exact: true }).fill("Second subject " + scenario);
+    if (scenario !== "unrelated") await second.getByLabel("Notes").fill("Draft notes " + scenario);
+    await saveEditor(page, first, 200);
+    await saveEditor(tab, second, 409);
+    if (scenario === "unrelated") {
+      await saveEditor(tab, second, 200);
+    } else {
+      await second.getByRole("button", { name: "Save changes", exact: true }).click();
+      const review = second.getByRole("region", { name: "Conflicting assignment changes" });
+      await review.getByText("Saved value · Saved notes " + scenario, { exact: true }).waitFor();
+      await review.getByText("Your draft · Draft notes " + scenario, { exact: true }).waitFor();
+      assert.equal((await get(harness)).state.tasks[0].notes, "Saved notes " + scenario);
+      await saveEditor(tab, second, 200, scenario === "saved" ? "Keep saved values and save" : "Use my values and save");
+    }
+    const updated = (await get(harness)).state.tasks[0];
+    assert.equal(updated.notes, (scenario === "draft" ? "Draft" : "Saved") + " notes " + scenario);
+    assert.equal(updated.subject, "Second subject " + scenario);
+    assert.equal(updated.due, "2026-12-12");
+    assert.deepEqual(updated.steps, task.steps);
+  }
+  await tab.close();
+  console.log("PASS: assignment retry preserves unrelated fields and dates, and same-field conflicts require an explicit choice.");
+
+  await page.goto(origin + "/focus");
+  await page.locator("[data-custom-toggle]").click();
+  await page.locator("#custom-focus-minutes").fill("1");
+  await page.getByRole("button", { name: "Set duration" }).click();
+  let completionAttempts = 0;
+  const temporaryFailure = async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    completionAttempts++;
+    if (completionAttempts === 3) assert.equal((await route.fetch()).status(), 200);
+    if (completionAttempts <= 3) return route.fulfill({ status: 503, json: { error: "Temporary focus save failure." } });
+    await route.continue();
+  };
+  await page.route(/\/api\?date=/, temporaryFailure);
+  await page.getByRole("button", { name: "Start focus", exact: true }).click();
+  await page.clock.setFixedTime(new Date(date.getTime() + 61_000));
+  const retry = page.getByRole("button", { name: "Retry saving session", exact: true });
+  await retry.waitFor();
+  assert.equal(completionAttempts, 1);
+  assert.equal((await get(harness)).state.sessions.length, 0);
+  await page.reload();
+  await retry.waitFor();
+  assert.equal(await page.locator("#timer-display").textContent(), "00:00");
+  assert(await page.getByRole("button", { name: "Reset focus timer" }).isDisabled());
+  assert.equal(completionAttempts, 1);
+
+  await login(harness, legacyEmail, legacyPassword);
+  const otherSessions = (await get(harness)).state.sessions;
+  await page.goto(origin + "/focus");
+  await page.getByRole("button", { name: "Start focus", exact: true }).waitFor();
+  assert.equal(await page.locator("#timer-display").textContent(), "25:00");
+  assert.equal(await retry.count(), 0);
+  assert.deepEqual((await get(harness)).state.sessions, otherSessions);
+  assert.equal(completionAttempts, 1);
+
+  await login(harness, otherEmail, otherPassword);
+  await page.goto(origin + "/focus");
+  await retry.click();
+  await retry.waitFor();
+  assert.equal(completionAttempts, 2);
+  assert.equal((await get(harness)).state.sessions.length, 0);
+  await retry.evaluate((button) => { button.click(); button.click(); });
+  await retry.waitFor();
+  assert.equal(completionAttempts, 3);
+  const acknowledgedByServer = (await get(harness)).state.sessions;
+  assert.equal(acknowledgedByServer.length, 1);
+  assert.equal(acknowledgedByServer[0].minutes, 1);
+  assert.equal(acknowledgedByServer[0].completedAt, date.getTime() + 60_000);
+  await page.reload();
+  await retry.click();
+  await page.getByText(/Session saved\. Stretch/).waitFor();
+  assert.equal(completionAttempts, 3);
+  assert.deepEqual((await get(harness)).state.sessions, acknowledgedByServer);
+  await page.goto(origin + "/dashboard");
+  await page.waitForFunction(() => document.querySelector("#focus-stat").textContent === "1 min");
+  await page.unroute(/\/api\?date=/, temporaryFailure);
+  console.log("PASS: Focus keeps an unsaved completion across reloads and account switches, and retries a lost acknowledgement without double-counting.");
+
+  const legacySessions = items(31, (i) => ({ ...session(i), minutes: i + 1 }));
+  const stamped = (id, minutes, completedAt) => ({ id, date: today, minutes, completedAt });
+  const sessions = [...legacySessions, stamped("later", 40, date.getTime() + 1),
+    stamped("same-a", 41, date.getTime()), stamped("same-b", 42, date.getTime())];
+  const emptyTask = { ...sample("no-steps"), title: "Assignment without checklist", due: today };
+  assert.equal((await post(harness, await get(harness), { tasks: [emptyTask], sessions })).status(), 200);
+  await page.goto(origin + "/focus");
+  const recorded = page.locator("#focus-history li strong");
+  await recorded.first().waitFor();
+  assert.equal(await recorded.count(), 30);
+  assert.deepEqual((await recorded.allTextContents()).slice(0, 5), ["40 min", "42 min", "41 min", "31 min", "30 min"]);
+  assert.equal(await recorded.last().textContent(), "5 min");
+
+  await page.goto(origin + "/planner?task=" + emptyTask.id);
+  const planner = page.locator("#task-" + emptyTask.id);
+  await planner.getByRole("button", { name: "Mark all done" }).click();
+  await planner.getByText("Completed", { exact: true }).waitFor();
+  assert.equal(await planner.getByRole("progressbar").getAttribute("aria-valuenow"), "100");
+  await page.goto(origin + "/deadlines");
+  await page.getByRole("button", { name: /^Completed/ }).click();
+  const deadline = page.locator(".deadline-card").filter({ hasText: emptyTask.title });
+  await deadline.getByText("Completed", { exact: true }).waitFor();
+  assert.equal(await deadline.getByRole("progressbar").getAttribute("aria-valuenow"), "100");
+  await page.goto(origin + "/calendar");
+  const calendar = page.getByRole("progressbar", { name: "Progress for " + emptyTask.title });
+  await calendar.waitFor();
+  assert.equal(await calendar.getAttribute("aria-valuenow"), "100");
+
+  for (const [localDay, sunday, monday, mondayGroup] of [
+    ["2026-12-11", "2026-12-13", "2026-12-14", "Next week"],
+    ["2026-12-13", "2026-12-13", "2026-12-14", "Tomorrow"],
+    ["2026-01-30", "2026-02-01", "2026-02-02", "Next week"],
+    ["2026-12-31", "2027-01-03", "2027-01-04", "Next week"],
+  ]) {
+    await page.clock.setFixedTime(new Date(localDay + "T04:00:00Z"));
+    const tasks = [
+      { ...sample("sunday-boundary"), title: "Sunday deadline", due: sunday },
+      { ...sample("monday-boundary"), title: "Monday deadline", due: monday },
+    ];
+    assert.equal((await post(harness, await get(harness), { tasks, sessions: [] })).status(), 200);
+    await page.goto(origin + "/dashboard");
+    await page.waitForFunction(() => document.querySelector("#active-stat").textContent === "2");
+    assert.equal(await page.locator("#due-stat").textContent(), "1 due");
+    await page.goto(origin + "/deadlines");
+    const mondaySection = page.locator(".deadline-group").filter({ has: page.getByRole("heading", { name: "Monday deadline", exact: true }) });
+    await mondaySection.getByRole("heading", { name: new RegExp("^" + mondayGroup) }).waitFor();
+  }
+  await context.close();
+  console.log("PASS: Focus history orders before limiting, checklist-free completion is consistent, and local weeks respect day, month and year boundaries.");
 }
 
 async function checkScheduleRecovery({ origin, harness, other }) {

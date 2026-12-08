@@ -4,7 +4,7 @@ import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, ListTodo, Play } f
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import { addDays, atDate, byDue, complete, daysUntil, shortDate } from "@/domain/study/planning";
-import { monthBounds, shiftMonth, tasksByDueDate, weekdays } from "@/domain/study/calendar";
+import { monthBounds, nextWeekStart, shiftMonth, tasksByDueDate, weekdays } from "@/domain/study/calendar";
 import type { Task } from "@/domain/study/schema";
 import { useResumableFocus } from "./focus-clock";
 import { AddAssignment } from "./assignment-dialog";
@@ -24,13 +24,14 @@ export function Dashboard({ firstName }: { firstName: string }) {
   let dueThisWeek = 0;
   let upcomingSteps = 0;
   if (today) {
+    const nextMonday = nextWeekStart(today);
     for (const task of active) {
       if (task.due < today) {
         pastDue.push(task);
         continue;
       }
       const remaining = daysUntil(task.due, today);
-      if (remaining <= 7) dueThisWeek++;
+      if (task.due < nextMonday) dueThisWeek++;
       if (deadlines.length < 4) deadlines.push({ task, remaining });
       const unfinished = task.steps.filter((step) => !step.done);
       upcomingSteps += unfinished.length;

@@ -16,7 +16,11 @@ export function validFocusDuration(minutes: number) {
 }
 
 function resumable(timer: Timer | null) {
-  return Boolean(timer && (timer.running || (timer.end > 0 && timer.remaining > 0)));
+  return Boolean(timer && (timer.running || timer.end > 0));
+}
+
+function awaitingSave(timer: Timer | null) {
+  return Boolean(timer && !timer.running && timer.remaining === 0 && timer.end > 0);
 }
 
 function loadTimer(key: string): Timer {
@@ -24,7 +28,8 @@ function loadTimer(key: string): Timer {
     const saved = JSON.parse(localStorage.getItem(key) ?? "null");
     if (saved && validFocusDuration(saved.minutes) &&
         Number.isFinite(saved.remaining) && saved.remaining >= 0 && saved.remaining <= saved.minutes * 60 &&
-        typeof saved.running === "boolean" && Number.isFinite(saved.end) && typeof saved.id === "string") {
+        typeof saved.running === "boolean" && Number.isSafeInteger(saved.end) && saved.end >= 0 &&
+        Number.isFinite(new Date(saved.end).getTime()) && typeof saved.id === "string") {
       const target = saved.target;
       return {
         minutes: saved.minutes, remaining: saved.remaining, running: saved.running, end: saved.end, id: saved.id,
@@ -42,6 +47,8 @@ interface Clock {
   timer: Timer | null;
   saving: boolean;
   saved: boolean;
+  awaitingSave: boolean;
+  retrySave: () => void;
   change: (minutes: number, custom?: boolean) => void;
   reset: () => void;
   toggle: () => void;
@@ -60,12 +67,11 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState(false);
   const pending = useRef(false);
   const current = useRef<Timer | null>(null);
-  const lastTick = useRef(0);
+  const loadedKey = useRef<string | null>(null);
   const mounted = useRef(false);
 
   const syncTime = useCallback(() => {
     const timestamp = Date.now();
-    lastTick.current = timestamp;
     setNow(timestamp);
     return timestamp;
   }, []);
@@ -78,6 +84,7 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!key) return;
     const read = () => {
+      loadedKey.current = key;
       current.current = loadTimer(key);
       setTimer(current.current);
       syncTime();
@@ -92,7 +99,7 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
   }, [key, syncTime]);
 
   const update = useCallback((value: Timer) => {
-    if (!key || !mounted.current) return;
+    if (!key || loadedKey.current !== key || !mounted.current) return;
     current.current = value;
     setTimer(value);
     syncTime();
@@ -103,32 +110,42 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
     }
   }, [key, notify, syncTime]);
 
-  useEffect(() => {
-    if (!timer?.running) return;
-    async function tick() {
-      const latest = current.current;
-      const now = syncTime();
-      if (!latest?.running || latest.end > now || pending.current || busy || !state) return;
-      pending.current = true;
-      setSaving(true);
-      const error = state.sessions.some((item) => item.id === latest.id) ? null : await mutate((draft) => {
-        if (draft.sessions.some((item) => item.id === latest.id)) return;
-        draft.sessions.push({ id: latest.id, minutes: latest.minutes, date: dateKey(new Date(latest.end)) });
+  const saveCompletion = useCallback(async (finished: Timer) => {
+    if (!key || loadedKey.current !== key || pending.current || busy || !state || current.current?.id !== finished.id) return;
+    pending.current = true;
+    setSaving(true);
+    // Keep the finished timer and its ID on disk until the workspace acknowledges it.
+    if (finished.running) update({ ...finished, running: false, remaining: 0 });
+    try {
+      const error = state.sessions.some((item) => item.id === finished.id) ? null : await mutate((draft) => {
+        if (draft.sessions.some((item) => item.id === finished.id)) return;
+        draft.sessions.push({ id: finished.id, minutes: finished.minutes, date: dateKey(new Date(finished.end)), completedAt: finished.end });
         draft.sessions = draft.sessions.slice(-planLimits[plan].sessions);
       }, "Focus session complete. Take a well-earned break.");
-      if (mounted.current && current.current?.id === latest.id) {
-        // The refreshed snapshot handles a competing tab save before the next tick.
-        if (!error?.startsWith("Your workspace changed")) {
-          update(error ? { ...latest, running: false, remaining: 0 } : idleTimer(latest.minutes, latest.target, latest.custom));
-          setSaved(!error);
-        }
+      if (!error && mounted.current && loadedKey.current === key && current.current?.id === finished.id) {
+        update(idleTimer(finished.minutes, finished.target, finished.custom));
+        setSaved(true);
       }
+    } finally {
       pending.current = false;
       if (mounted.current) setSaving(false);
     }
-    const interval = window.setInterval(() => void tick(), 1000);
+  }, [busy, key, mutate, plan, state, update]);
+
+  useEffect(() => {
+    if (!timer?.running) return;
+    const interval = window.setInterval(() => {
+      const latest = current.current;
+      const timestamp = syncTime();
+      if (latest?.running && latest.end <= timestamp) void saveCompletion(latest);
+    }, 1000);
     return () => window.clearInterval(interval);
-  }, [busy, mutate, plan, state, syncTime, timer, update]);
+  }, [saveCompletion, syncTime, timer?.running]);
+
+  const retrySave = useCallback(() => {
+    const finished = current.current;
+    if (finished && awaitingSave(finished)) void saveCompletion(finished);
+  }, [saveCompletion]);
 
   const seconds = timer ? (timer.running ? Math.max(0, Math.ceil((timer.end - now) / 1000)) : timer.remaining) : 1500;
   const change = useCallback((minutes: number, custom?: boolean) => {
@@ -138,19 +155,20 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
   }, [update]);
   const reset = useCallback(() => {
     const timer = current.current;
-    if (!timer || pending.current) return;
+    if (!timer || pending.current || awaitingSave(timer) || (timer.running && timer.end <= Date.now())) return;
     setSaved(false);
     update(idleTimer(timer.minutes, timer.target, timer.custom));
   }, [update]);
   const toggle = useCallback(() => {
     const timer = current.current;
-    if (!timer || pending.current) return;
+    const timestamp = Date.now();
+    if (!timer || pending.current || awaitingSave(timer) || (timer.running && timer.end <= timestamp)) return;
     setSaved(false);
-    update(timer.running ? { ...timer, remaining: Math.max(0, Math.ceil((timer.end - lastTick.current) / 1000)), running: false }
-      : { ...timer, end: Date.now() + (timer.remaining || timer.minutes * 60) * 1000, running: true });
+    update(timer.running ? { ...timer, remaining: Math.ceil((timer.end - timestamp) / 1000), running: false }
+      : { ...timer, end: timestamp + timer.remaining * 1000, running: true });
   }, [update]);
   const start = useCallback((minutes: number, target?: FocusTarget, custom?: boolean) => {
-    if (!key || !current.current || !validFocusDuration(minutes)) return false;
+    if (!key || loadedKey.current !== key || !current.current || !validFocusDuration(minutes)) return false;
     if (pending.current || resumable(current.current)) return true;
     const persisted = loadTimer(key);
     if (resumable(persisted)) {
@@ -168,8 +186,8 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
     if (!timer || pending.current || resumable(timer)) return;
     update({ ...timer, target });
   }, [update]);
-  const clock = useMemo(() => ({ timer, saving, saved, change, reset, toggle, start, selectTarget }),
-    [timer, saving, saved, change, reset, toggle, start, selectTarget]);
+  const clock = useMemo(() => ({ timer, saving, saved, awaitingSave: awaitingSave(timer), retrySave, change, reset, toggle, start, selectTarget }),
+    [timer, saving, saved, retrySave, change, reset, toggle, start, selectTarget]);
   return <Context.Provider value={clock}>
     <SecondsContext.Provider value={seconds}>{children}</SecondsContext.Provider>
   </Context.Provider>;
