@@ -179,6 +179,497 @@ export async function checkWorkspace({ origin, phpOrigin, snapshots, browser, op
   await alice.context.close();
   await checkInteractions({ origin, openBrowser, login, otherEmail, otherPassword, snapshots, legacyEmail, legacyPassword });
   await checkQuotaControls({ origin, openBrowser, login, otherEmail, otherPassword });
+  await checkChecklistEditing({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword });
+  await checkStepScheduling({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword });
+  await checkStudyRoutine({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword });
+}
+
+async function checkStudyRoutine({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword }) {
+  const harness = await openBrowser(origin);
+  const { page } = harness;
+  const captures = process.env.STUDYTRACK_ROUTINE_SCREENSHOTS;
+  if (captures) mkdirSync(captures, { recursive: true });
+  await stableWorkspace(harness, login, otherEmail, otherPassword);
+  const task = { ...sample("routine"), title: "Environmental science review", steps: [
+    { id: "history", title: "Outline the reading", date: "2026-12-04", minutes: 15, done: true },
+    { id: "missed", title: "Review notes", date: "2026-12-05", minutes: 25, done: false },
+    { id: "manual", title: "Compare case studies", date: today, minutes: 90, done: false, scheduleMode: "manual" },
+    { id: "tables", title: "Summarize the data", date: "2026-12-08", minutes: 50, done: false },
+    { id: "long", title: "Write the report", date: "2026-12-09", minutes: 200, done: false },
+  ] };
+  const other = { ...sample("routine-other"), title: "Statistics project", steps: [
+    { id: "busy", title: "Work through the problem set", date: "2026-12-07", minutes: 150, done: false },
+  ] };
+  const fixture = { tasks: [task, other], sessions: [] };
+  const before = await get(harness);
+  assert.equal((await post(harness, before, fixture)).status(), 200);
+  await page.goto(origin + "/planner");
+  const edit = page.getByRole("button", { name: "Edit routine", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Your study routine" });
+  const save = dialog.getByRole("button", { name: "Save routine" });
+  const panel = page.getByRole("region", { name: "Your study routine" });
+  await panel.getByText("Set preferred hours for automatic planning.").waitFor();
+  assert.equal(await panel.getByRole("list").count(), 0);
+  await edit.click();
+  await dialog.getByRole("checkbox", { name: "Sunday availability" }).check();
+  await dialog.getByLabel("Sunday start time").fill("22:00");
+  await dialog.getByLabel("Sunday end time").fill("22:00");
+  await save.click();
+  await dialog.getByRole("alert").getByText(/different start and end times/).waitFor();
+  await dialog.getByLabel("Sunday end time").fill("02:00");
+  await dialog.getByText("Ends next day").waitFor();
+  await dialog.getByRole("checkbox", { name: "Monday availability" }).check();
+  await dialog.getByLabel("Monday start time").fill("01:00");
+  await dialog.getByLabel("Monday end time").fill("03:00");
+  await dialog.getByRole("checkbox", { name: "Wednesday availability" }).check();
+  await dialog.locator(".routine-metrics").getByText("6 hr", { exact: true }).waitFor();
+  assert.deepEqual((await get(harness)).state, fixture);
+  await save.click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.textContent.trim() === "Edit routine");
+  const stored = await get(harness);
+  assert.deepEqual(stored.state.tasks, fixture.tasks);
+  assert.deepEqual(stored.state.studyRoutine.Monday, { start: "01:00", end: "03:00" });
+  assert.deepEqual(stored.state.studyRoutine.Sunday, { start: "22:00", end: "02:00" });
+  assert.equal(stored.state.studyRoutine.Tuesday, null);
+
+  const invalid = structuredClone(stored.state);
+  invalid.studyRoutine.Monday.end = "24:00";
+  assert.equal((await post(harness, stored, invalid)).status(), 422);
+  const invalidDate = structuredClone(stored.state);
+  invalidDate.tasks[0].steps[1].date = "2026-12-11";
+  assert.equal((await post(harness, stored, invalidDate)).status(), 422);
+  invalidDate.tasks[0].steps[1].date = "2026-12-04";
+  assert.equal((await post(harness, stored, invalidDate)).status(), 422);
+  assert.equal((await post(harness, stored, fixture)).status(), 200);
+  assert.deepEqual((await get(harness)).state, stored.state);
+  await page.reload();
+
+  const card = page.locator("#task-task-routine");
+  const desktop = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 740]]) {
+    await page.setViewportSize({ width, height });
+    await panel.getByText("6 hr available per week").waitFor();
+    assert.equal(await panel.getByRole("list", { name: "Preferred availability by weekday" }).getByRole("listitem").count(), 7);
+    await panel.getByText("Monday, enabled, 3 hr", { exact: true }).waitFor();
+    await panel.getByText("Tuesday, rest day", { exact: true }).waitFor();
+    await card.getByText(/longest available study day/).waitFor();
+    await card.getByText("Dec 8 · 50 min scheduled / 0 min preferred · 50 min over").waitFor();
+    await card.getByText("Dec 9 · 200 min scheduled / 60 min preferred · 140 min over").waitFor();
+    await card.getByText("Write the report · 200 min estimated / 180 min available").waitFor();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (captures) await page.screenshot({ path: join(captures, `planner-${width}.png`), animations: "disabled" });
+    if (captures && width === 390) {
+      await card.locator(".routine-conflict").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(captures, "capacity-390.png"), animations: "disabled" });
+    }
+    await edit.click();
+    const box = await dialog.boundingBox();
+    assert(box && box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height);
+    if (width === 1440) assert(box.width >= 680 && box.width <= 720);
+    const overflowing = await dialog.evaluate((element) => [...element.querySelectorAll("fieldset, .routine-times")]
+      .filter((item) => item.scrollWidth > item.clientWidth)
+      .map((item) => [item.className, item.scrollWidth, item.clientWidth]));
+    assert.deepEqual(overflowing, [], `Routine editor horizontal overflow at ${width}px`);
+    assert(await save.evaluate((button) => button.getBoundingClientRect().bottom <= innerHeight));
+    await page.keyboard.press("Tab");
+    assert(await dialog.evaluate((element) => element.contains(document.activeElement)));
+    if (captures) await page.screenshot({ path: join(captures, `routine-${width}.png`), animations: "disabled" });
+    await dialog.getByLabel("Sunday end time").scrollIntoViewIfNeeded();
+    if (captures && width === 320) await page.screenshot({ path: join(captures, "routine-320-overnight.png"), animations: "disabled" });
+    await dialog.getByRole("checkbox", { name: "Sunday availability" }).uncheck();
+    if (width === 390) await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    else await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.textContent.trim() === "Edit routine");
+  }
+  assert.deepEqual((await get(harness)).state, stored.state);
+  for (const [width, height] of [[1440, 768], [390, 600], [320, 530]]) {
+    await page.setViewportSize({ width, height });
+    await edit.click();
+    const weekdays = dialog.getByRole("checkbox", { name: /day availability$/ });
+    assert.equal(await weekdays.count(), 7);
+    for (const day of await weekdays.all()) await day.check();
+    await dialog.getByLabel("Tuesday end time").fill("19:37");
+    await dialog.getByText("7/7", { exact: true }).waitFor();
+    await dialog.locator(".routine-metrics").getByText("10 hr 37 min", { exact: true }).waitFor();
+    const body = dialog.locator(".routine-editor-body");
+    const bodyScrolls = await body.evaluate((element) => element.scrollHeight > element.clientHeight);
+    assert.equal(bodyScrolls, width < 1440);
+    for (const button of [save, dialog.getByRole("button", { name: "Cancel", exact: true })]) {
+      assert(await button.evaluate((element) => element.getBoundingClientRect().bottom <= innerHeight));
+    }
+    await body.evaluate((element) => { element.scrollTop = 0; });
+    if (captures) await page.screenshot({ path: join(captures, `routine-all-days-${width}.png`), animations: "disabled" });
+    await dialog.getByLabel("Sunday end time").scrollIntoViewIfNeeded();
+    if (captures && width === 320) {
+      await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      await page.screenshot({ path: join(captures, "routine-all-days-320-scrolled.png"), animations: "disabled" });
+    }
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+  assert.deepEqual((await get(harness)).state, stored.state);
+  await page.setViewportSize(desktop);
+
+  await card.getByRole("button", { name: `Collapse ${task.title}` }).click();
+  await card.getByRole("button", { name: "Edit schedule", exact: true }).click();
+  const editDates = card.locator('[aria-label="Edit step dates"]');
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Edit step dates");
+  await editDates.waitFor();
+  await card.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.waitForFunction(() => document.activeElement?.textContent.trim() === "Edit schedule");
+  await card.getByRole("button", { name: "Actions for Environmental science review" }).click();
+  await page.getByRole("menuitem", { name: "Edit assignment", exact: true }).click();
+  await page.locator("#task-form [name=due]").fill("2026-12-09");
+  await page.locator("#save-task").click();
+  await page.locator("#task-dialog").waitFor({ state: "hidden" });
+  const deadlineEdit = await get(harness);
+  assert.deepEqual(deadlineEdit.state.tasks[0].steps.slice(0, 3), task.steps.slice(0, 3));
+  assert.equal(deadlineEdit.state.tasks[0].steps[3].date, "2026-12-09");
+  assert.deepEqual(deadlineEdit.state.tasks[1], other);
+  await card.locator("[data-schedule]").click();
+  await page.locator("#toast").getByText("Remaining steps rescheduled.").waitFor();
+  const rebuilt = await get(harness);
+  assert.deepEqual(rebuilt.state.tasks[0].steps.map(({ date }) => date), ["2026-12-04", today, today, "2026-12-09", "2026-12-09"]);
+  assert.deepEqual(rebuilt.state.tasks[0].steps[0], task.steps[0]);
+  assert.deepEqual(rebuilt.state.tasks[0].steps[2], task.steps[2]);
+  assert.deepEqual(rebuilt.state.tasks[1], other);
+  await card.getByRole("button", { name: "Edit checklist", exact: true }).click();
+  const checklist = page.getByRole("dialog", { name: task.title });
+  await checklist.getByRole("spinbutton", { name: "Step 5 estimated minutes" }).fill("25");
+  await checklist.getByRole("button", { name: "Save checklist" }).click();
+  await card.getByText(/longest available study day/).waitFor({ state: "hidden" });
+  assert.deepEqual((await get(harness)).state.tasks[0].steps.map(({ date }) => date), rebuilt.state.tasks[0].steps.map(({ date }) => date));
+  await card.getByText("Dec 9 · 75 min scheduled / 60 min preferred · 15 min over").waitFor();
+  await card.getByRole("checkbox", { name: "Complete Write the report" }).click();
+  await card.getByText("Over preferred capacity").waitFor({ state: "hidden" });
+
+  await page.locator(".page-heading [data-new-task]").click();
+  const form = page.locator("#task-form");
+  await form.locator("[name=title]").fill("Ecology homework");
+  await form.locator("[name=subject]").fill("Science");
+  await form.getByRole("combobox", { name: "Assignment type" }).click();
+  await page.getByRole("option", { name: "Homework", exact: true }).click();
+  await form.locator("[name=due]").fill("2026-12-14");
+  await form.locator("#save-task").click();
+  const created = page.locator(".assignment-card").filter({ hasText: "Ecology homework" });
+  await created.waitFor();
+  const afterCreate = await get(harness);
+  const createdTask = afterCreate.state.tasks[0];
+  assert.equal(createdTask.title, "Ecology homework");
+  assert.deepEqual(createdTask.steps.map(({ date }) => date), ["2026-12-07", "2026-12-13", "2026-12-13", "2026-12-13"]);
+  await created.getByRole("button", { name: "Expand Ecology homework" }).click();
+  await created.getByRole("button", { name: "Add step", exact: true }).click();
+  const add = created.locator(".add-step-form");
+  await add.getByRole("textbox").fill("Proofread");
+  await add.getByRole("textbox").press("Enter");
+  await created.getByText("Proofread", { exact: true }).waitFor();
+  const afterAdd = await get(harness);
+  assert.deepEqual(afterAdd.state.tasks[0].steps.slice(0, -1), createdTask.steps);
+  assert.equal(afterAdd.state.tasks[0].steps.at(-1).date, "2026-12-13");
+
+  await page.goto(origin + "/profile");
+  await page.getByRole("link", { name: "Edit study routine" }).click();
+  await dialog.getByLabel("Sunday end time").waitFor();
+  assert.equal(await dialog.getByLabel("Sunday end time").inputValue(), "02:00");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.reload();
+  await dialog.locator(".routine-metrics").getByText("6 hr", { exact: true }).waitFor();
+  await harness.context.close();
+
+  const again = await openBrowser(origin);
+  await stableWorkspace(again, login, otherEmail, otherPassword);
+  const current = await get(again);
+  assert.deepEqual(current.state, afterAdd.state);
+  const results = await Promise.all([
+    post(again, current, { ...current.state, studyRoutine: { ...current.state.studyRoutine, Monday: null } }),
+    post(again, current, { ...current.state, studyRoutine: { ...current.state.studyRoutine, Sunday: null } }),
+  ]);
+  assert.deepEqual(results.map((response) => response.status()).sort(), [200, 409]);
+  assert.deepEqual((await get(again)).state.tasks, current.state.tasks);
+  await again.page.goto(origin + "/planner");
+  await again.page.getByRole("button", { name: "Edit routine", exact: true }).click();
+  const disableDialog = again.page.getByRole("dialog", { name: "Your study routine" });
+  await disableDialog.getByRole("checkbox", { name: "Use a personalized weekly routine" }).uncheck();
+  await disableDialog.getByText("New plans will use default scheduling.").waitFor();
+  assert.equal(await disableDialog.getByRole("checkbox").count(), 1);
+  if (captures) await again.page.screenshot({ path: join(captures, "routine-disabled.png"), animations: "disabled" });
+  await disableDialog.getByRole("button", { name: "Save routine" }).click();
+  await disableDialog.waitFor({ state: "hidden" });
+  const cleared = await get(again);
+  assert.equal(cleared.state.studyRoutine, null);
+  assert.deepEqual(cleared.state.tasks, current.state.tasks);
+  await again.context.close();
+
+  const unrelated = await openBrowser(origin);
+  await stableWorkspace(unrelated, login, legacyEmail, legacyPassword);
+  const separate = await get(unrelated);
+  assert.equal(separate.state.studyRoutine, undefined);
+  assert.equal((await post(unrelated, { ...current, csrf: separate.csrf }, current.state)).status(), 409);
+  assert.deepEqual((await get(unrelated)).state, separate.state);
+  await unrelated.context.close();
+  console.log("PASS: routine editing, responsive layout, capacity and conflict updates, rebuilding, creation and adding, preference persistence, concurrent saves, and isolation.");
+}
+
+async function checkStepScheduling({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword }) {
+  const harness = await openBrowser(origin);
+  const { page } = harness;
+  const captures = process.env.STUDYTRACK_SCHEDULE_SCREENSHOTS;
+  if (captures) mkdirSync(captures, { recursive: true });
+  await stableWorkspace(harness, login, otherEmail, otherPassword);
+  const task = { ...sample("schedule"), title: "Presentation study plan", steps: [
+    { id: "history", title: "Outline the presentation", date: "2026-12-04", minutes: 15, done: true },
+    { id: "practice", title: "Practice the delivery", date: "2026-12-05", minutes: 25, done: false },
+    { id: "slides", title: "Create the slides", date: "2026-12-08", minutes: 45, done: false },
+  ] };
+  assert.equal((await post(harness, await get(harness), { tasks: [task], sessions: [] })).status(), 200);
+  const initial = await get(harness);
+  const attempt = async (edit) => {
+    const state = structuredClone(initial.state);
+    edit(state.tasks[0]);
+    return (await post(harness, initial, state)).status();
+  };
+  assert.equal(await attempt((item) => { item.steps[1].date = "2026-02-30"; }), 422);
+  assert.equal(await attempt((item) => { item.steps[0].date = today; }), 422);
+  assert.equal(await attempt((item) => { Object.assign(item.steps[1], { scheduleMode: "manual", date: "2026-12-11" }); }), 422);
+  await page.goto(origin + "/planner");
+  const card = page.locator("#task-" + task.id);
+  const editSchedule = card.getByRole("button", { name: "Edit schedule" });
+  const saveSchedule = card.getByRole("button", { name: "Save schedule" });
+  const practiceDate = card.getByRole("button", { name: /Change date for Practice the delivery/ });
+  async function changeDeadline(date) {
+    await card.getByRole("button", { name: "Actions for Presentation study plan" }).click();
+    await page.getByRole("menuitem", { name: "Edit assignment" }).click();
+    await page.locator("#task-form [name=due]").fill(date);
+    await page.locator("#save-task").click();
+  }
+  await card.getByText("Missed Dec 5").waitFor();
+  await changeDeadline("2026-12-11");
+  await page.locator("#task-dialog").waitFor({ state: "hidden" });
+  await changeDeadline("2026-12-10");
+  await page.locator("#task-dialog").waitFor({ state: "hidden" });
+  const baseline = await get(harness);
+  assert.deepEqual(baseline.state.tasks[0].steps.slice(0, 2), task.steps.slice(0, 2));
+  await editSchedule.click();
+  await practiceDate.click();
+  const picker = page.getByRole("dialog", { name: "Schedule Practice the delivery" });
+  await picker.getByRole("button", { name: /Wednesday, December 9/ }).click();
+  assert.deepEqual((await get(harness)).state, baseline.state);
+  await card.locator(".planner-expand").click();
+  await card.locator(".planner-expand").click();
+  await card.getByRole("button", { name: "Use automatic date for Practice the delivery" }).waitFor();
+  await card.getByRole("button", { name: "Cancel", exact: true }).click();
+  await card.getByText("Missed Dec 5").waitFor();
+  await editSchedule.click();
+  await practiceDate.click();
+  assert(await picker.getByRole("button", { name: /Friday, December 11/ }).isDisabled());
+  await picker.getByRole("button", { name: /Wednesday, December 9/ }).click();
+  await saveSchedule.click();
+  await editSchedule.waitFor();
+  const manual = await get(harness);
+  assert.equal(manual.state.tasks[0].steps[1].date, "2026-12-09");
+  assert.equal(manual.state.tasks[0].steps[1].scheduleMode, "manual");
+  assert.equal((await post(harness, initial, initial.state)).status(), 409);
+
+  await changeDeadline("2026-12-08");
+  await page.locator("#form-error").getByText(/scheduled after the assignment deadline/).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("#task-dialog").waitFor({ state: "hidden" });
+  assert.deepEqual((await get(harness)).state, manual.state);
+  await card.getByRole("button", { name: "Edit checklist" }).click();
+  const checklist = page.getByRole("dialog", { name: task.title });
+  await checklist.getByRole("spinbutton", { name: "Step 2 estimated minutes" }).fill("30");
+  await checklist.getByRole("button", { name: "Save checklist" }).click();
+  await checklist.waitFor({ state: "hidden" });
+  const afterChecklist = await get(harness);
+  assert.deepEqual(afterChecklist.state.tasks[0].steps[1], { ...manual.state.tasks[0].steps[1], minutes: 30 });
+  await card.locator("[data-schedule]").click();
+  await page.locator("#toast").getByText("Remaining steps rescheduled.").waitFor();
+  const rebuilt = await get(harness);
+  assert.deepEqual(rebuilt.state.tasks[0].steps.slice(0, 2), afterChecklist.state.tasks[0].steps.slice(0, 2));
+  assert.equal(rebuilt.state.tasks[0].steps[2].date, today);
+
+  await page.goto(origin + "/dashboard");
+  await page.locator('#next-steps time[datetime="2026-12-09"]').waitFor();
+  await page.goto(origin + "/deadlines");
+  await page.locator('.deadline-next time[datetime="2026-12-09"]').waitFor();
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 840 });
+    await page.goto(origin + "/calendar");
+    if (width === 1440) await page.getByRole("button", { name: /^Wednesday, December 9, 2026, 0 due/ }).click();
+    await page.getByRole("link", { name: "Practice the delivery", exact: true }).waitFor();
+    assert.equal(await page.getByRole("link", { name: "Outline the presentation", exact: true }).count(), 0);
+    if (captures) await page.screenshot({ path: join(captures, `study-calendar-${width}.png`), animations: "disabled" });
+    await page.getByRole("link", { name: "Practice the delivery", exact: true }).click();
+    await editSchedule.click();
+    await practiceDate.waitFor();
+    assert.equal(await card.getByRole("button", { name: /Change date for Outline/ }).count(), 0);
+    assert(await card.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+    if (captures) {
+      await saveSchedule.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(captures, `study-schedule-${width}.png`), animations: "disabled" });
+    }
+    await practiceDate.click();
+    await picker.getByRole("button", { name: /Wednesday, December 9/ }).waitFor();
+    const bounds = await picker.boundingBox();
+    assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
+    if (captures && width === 390) await page.screenshot({ path: join(captures, "study-date-picker-390.png"), animations: "disabled" });
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "hidden" });
+  }
+  await card.getByRole("button", { name: "Use automatic date for Practice the delivery" }).click();
+  await saveSchedule.click();
+  await editSchedule.waitFor();
+  const reset = await get(harness);
+  assert.equal(reset.state.tasks[0].steps[1].scheduleMode, "automatic");
+  assert.equal(reset.state.tasks[0].steps[1].date, today);
+  assert.deepEqual(reset.state.tasks[0].steps[0], task.steps[0]);
+  await harness.context.close();
+  const again = await openBrowser(origin);
+  await stableWorkspace(again, login, otherEmail, otherPassword);
+  assert.deepEqual((await get(again)).state, reset.state);
+  await again.context.close();
+  const other = await openBrowser(origin);
+  await stableWorkspace(other, login, legacyEmail, legacyPassword);
+  const otherSnapshot = await get(other);
+  assert.equal((await post(other, { ...reset, csrf: otherSnapshot.csrf }, reset.state)).status(), 409);
+  assert.deepEqual((await get(other)).state, otherSnapshot.state);
+  await other.context.close();
+  console.log("PASS: manual schedules, reset, deadline conflict, history, Calendar agenda, responsive picker, persistence, and revision isolation.");
+}
+
+async function checkChecklistEditing({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword }) {
+  const harness = await openBrowser(origin);
+  const { page } = harness;
+  const captures = process.env.STUDYTRACK_CHECKLIST_SCREENSHOTS;
+  if (captures) mkdirSync(captures, { recursive: true });
+  await stableWorkspace(harness, login, otherEmail, otherPassword);
+  const assignment = { ...sample("checklist"), title: "Editable checklist", steps: [
+    { id: "done", title: "Read the brief", date: today, minutes: 10, done: true },
+    { id: "outline", title: "Outline", date: today, minutes: 20, done: false },
+    { id: "draft", title: "Draft", date: "2026-12-08", minutes: 30, done: false },
+    { id: "review", title: "Review draft", date: "2026-12-09", minutes: 15, done: false },
+  ] };
+  const completed = { ...sample("history"), title: "Completed checklist", steps: [assignment.steps[0]] };
+  const finalActive = { ...sample("final-active"), title: "Last unfinished step", steps: [assignment.steps[1]] };
+  const fixture = { tasks: [assignment, completed, finalActive, ...items(8, sample)], sessions: [] };
+  assert.equal((await post(harness, await get(harness), fixture)).status(), 200);
+  const original = await get(harness);
+  const invalid = (edit) => {
+    const draft = structuredClone(original.state);
+    edit(draft.tasks);
+    return post(harness, original, draft);
+  };
+  assert.equal((await invalid(([task]) => { task.steps[1].title = " "; })).status(), 422);
+  assert.equal((await invalid(([task]) => { task.steps[1].minutes = 241; })).status(), 422);
+  assert.equal((await invalid(([task]) => { task.steps.push(task.steps[1]); })).status(), 422);
+  assert.equal((await invalid(([task]) => { task.steps.shift(); })).status(), 422);
+  assert.equal((await invalid(([, , task]) => { task.steps = []; task.completedWithoutSteps = true; })).status(), 422);
+  assert.equal((await invalid(([, task]) => { task.steps.push(assignment.steps[1]); })).status(), 403);
+
+  const card = page.locator("#task-" + assignment.id);
+  const editor = page.locator(".checklist-editor[open]");
+  const open = async (target) => {
+    const expand = target.locator(".planner-expand");
+    if (await expand.getAttribute("aria-expanded") === "false") await expand.click();
+    await target.getByRole("button", { name: "Edit checklist" }).click();
+    await editor.waitFor();
+  };
+
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 740 });
+    await page.goto(origin + "/planner");
+    await open(card);
+    await editor.getByRole("heading", { name: assignment.title }).waitFor();
+    await editor.getByText("1 of 4 steps completed").waitFor();
+    assert.equal(await editor.getByRole("progressbar").getAttribute("aria-valuenow"), "25");
+    assert.equal(await editor.locator("output").textContent(), width === 320 ? "1h 50m" : "1h 15m");
+    const body = editor.locator(".checklist-editor-body");
+    assert(await body.evaluate((element) => element.scrollWidth <= element.clientWidth));
+    if (width === 1440) assert(await body.evaluate((element) => element.scrollHeight <= element.clientHeight));
+    if (captures) await page.screenshot({ path: join(captures, `checklist-editor-${width}.png`), animations: "disabled" });
+    const bounds = await editor.boundingBox();
+    assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1);
+    assert(bounds.y + bounds.height <= page.viewportSize().height + 1);
+    if (width === 1440) assert(bounds.width >= 680 && bounds.width <= 720);
+    assert(await editor.evaluate((element) => element.contains(document.activeElement)));
+    if (width !== 390) {
+      await editor.getByRole("button", { name: "Add step" }).click();
+      assert(await editor.getByRole("textbox", { name: "Step 5 name" }).evaluate((element) => element === document.activeElement));
+      assert.equal(await editor.locator("output").textContent(), width === 320 ? "2h 15m" : "1h 40m");
+      if (width === 320) {
+        await page.setViewportSize({ width, height: 600 });
+        for (let index = 0; index < 4; index++) await editor.getByRole("button", { name: "Add step" }).click();
+        assert(await body.evaluate((element) => element.scrollHeight > element.clientHeight));
+        assert(await editor.getByRole("button", { name: "Save checklist" }).evaluate((element) =>
+          element.getBoundingClientRect().bottom <= window.innerHeight));
+        await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+      } else {
+        await page.keyboard.press("Escape");
+      }
+      await editor.waitFor({ state: "hidden" });
+      assert(await card.getByRole("button", { name: "Edit checklist" }).evaluate((element) => element === document.activeElement));
+      continue;
+    }
+    await editor.getByRole("textbox", { name: "Step 2 name" }).fill("Outline evidence");
+    await editor.getByRole("spinbutton", { name: "Step 2 estimated minutes" }).fill("45");
+    assert.equal(await editor.locator("output").textContent(), "1h 40m");
+    await editor.getByRole("button", { name: "Move step 3 up" }).press("Enter");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Move step 2 up");
+    await editor.getByRole("button", { name: "Remove step 4" }).click();
+    await editor.getByRole("button", { name: "Remove step 1" }).click();
+    await editor.getByRole("button", { name: "Keep step" }).click();
+    assert.equal(await editor.locator("output").textContent(), "1h 25m");
+    await editor.getByRole("button", { name: "Add step" }).click();
+    await editor.getByRole("textbox", { name: "Step 4 name" }).fill("Check citations");
+    assert.equal(await editor.locator("output").textContent(), "1h 50m");
+    assert.deepEqual((await get(harness)).state.tasks[0], assignment);
+    await editor.getByRole("button", { name: "Save checklist" }).click();
+    await editor.waitFor({ state: "hidden" });
+    await card.getByText("1 of 4 steps · 100 min left", { exact: true }).waitFor();
+    assert.equal(await card.getByRole("progressbar").getAttribute("aria-valuenow"), "25");
+    const [read, draft, outline, added] = (await get(harness)).state.tasks[0].steps;
+    assert.deepEqual([read, draft, outline], [
+      assignment.steps[0], assignment.steps[2], { ...assignment.steps[1], title: "Outline evidence", minutes: 45 },
+    ]);
+    assert.deepEqual(added, { id: added.id, title: "Check citations", minutes: 25, done: false, date: "2026-12-08" });
+    assert.equal((await post(harness, original, original.state)).status(), 409);
+  }
+  await card.getByText("Outline evidence", { exact: true }).waitFor();
+
+  const last = page.locator("#task-" + finalActive.id);
+  await open(last);
+  await editor.getByRole("button", { name: "Remove step 1" }).click();
+  await editor.getByRole("button", { name: "Save checklist" }).click();
+  await last.getByText("No study steps yet.").waitFor();
+  await page.locator("[data-filter=done]").click();
+  const history = page.locator("#task-" + completed.id);
+  await open(history);
+  assert(await editor.getByRole("button", { name: "Add step" }).isDisabled());
+  await editor.getByRole("button", { name: "Remove step 1" }).click();
+  await editor.getByRole("button", { name: "Confirm removal" }).click();
+  await editor.getByRole("button", { name: "Save checklist" }).click();
+  await history.getByText("Assignment completed.").waitFor();
+  assert.equal(await history.getByRole("progressbar").getAttribute("aria-valuenow"), "100");
+  assert(await history.getByRole("button", { name: "Add step" }).isDisabled());
+  assert(await history.getByRole("button", { name: "Reopen assignment" }).isDisabled());
+  const saved = await get(harness);
+  assert.equal(saved.state.tasks[1].completedWithoutSteps, true);
+  assert.equal(saved.state.tasks[2].completedWithoutSteps, false);
+  await harness.context.close();
+
+  const again = await openBrowser(origin);
+  await stableWorkspace(again, login, otherEmail, otherPassword);
+  assert.deepEqual((await get(again)).state, saved.state);
+  await again.context.close();
+  const other = await openBrowser(origin);
+  await stableWorkspace(other, login, legacyEmail, legacyPassword);
+  const otherSnapshot = await get(other);
+  assert.equal((await post(other, { ...saved, csrf: otherSnapshot.csrf }, saved.state)).status(), 409);
+  assert.deepEqual((await get(other)).state, otherSnapshot.state);
+  await other.context.close();
+  console.log("PASS: checklist editing, completed removal, persistence, quota, isolation, and stale revision at desktop and mobile widths.");
 }
 
 async function checkQuotaControls({ origin, openBrowser, login, otherEmail, otherPassword }) {

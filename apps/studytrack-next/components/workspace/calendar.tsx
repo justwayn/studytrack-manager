@@ -3,9 +3,9 @@
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { monthBounds, shiftMonth, tasksByDueDate, weekdays } from "@/domain/study/calendar";
+import { monthBounds, shiftMonth, tasksByDueDate, unfinishedStepsByDate, weekdays } from "@/domain/study/calendar";
 import { addDays, atDate, complete, dueLabel } from "@/domain/study/planning";
-import type { Task } from "@/domain/study/schema";
+import type { Step, Task } from "@/domain/study/schema";
 import { AddAssignment } from "./assignment-dialog";
 import { LoadingPlan, ProgressBar, taskHref } from "./task-elements";
 import { useWorkspace } from "./state";
@@ -63,18 +63,33 @@ function DayAssignments({ tasks, today, detailed }: { tasks: Task[]; today: stri
   );
 }
 
+function DayStudySteps({ entries, today }: { entries?: { task: Task; step: Step }[]; today: string }) {
+  if (!entries?.length) return null;
+  return (
+    <ul className="study-calendar-assignments study-calendar-steps" aria-label="Study steps">
+      {entries.map(({ task, step }) => (
+        <li key={`${task.id}:${step.id}`}>
+          <Link href={taskHref(task)} className="study-calendar-title">{step.title}</Link>
+          <p>{task.title} · {step.minutes} min · {step.scheduleMode === "manual" ? "Manual" : "Automatic"}{step.date < today ? " · Missed" : ""}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function CalendarPage() {
   const { state, today } = useWorkspace();
   const [date, setDate] = useState<string | null>(null);
   const agendaOnly = useSyncExternalStore(subscribeToAgendaLayout, () => window.matchMedia(agendaQuery).matches, () => false);
   const tasks = state?.tasks;
   const dueDates = useMemo(() => tasksByDueDate(tasks), [tasks]);
+  const stepDates = useMemo(() => unfinishedStepsByDate(tasks), [tasks]);
   const selected = date ?? today;
   const month = selected.slice(0, 7);
   const firstKey = month ? month + "-01" : "";
   const first = firstKey ? atDate(firstKey) : null;
   const bounds = first ? monthBounds(first) : null;
-  const monthDates = useMemo(() => Array.from(dueDates.keys()).filter((day) => day.slice(0, 7) === month).sort(), [dueDates, month]);
+  const monthDates = useMemo(() => [...new Set([...dueDates.keys(), ...stepDates.keys()])].filter((day) => day.slice(0, 7) === month).sort(), [dueDates, stepDates, month]);
   const agendaDates = monthDates.includes(selected) ? monthDates : [...monthDates, selected].sort();
 
   function moveMonth(offset: number) {
@@ -112,7 +127,10 @@ export function CalendarPage() {
                       {fullDate.format(atDate(day))}{day === today && <span>Today</span>}
                     </button>
                   </h3>
-                  <DayAssignments tasks={dueDates.get(day) ?? []} today={today} detailed={selected === day} />
+                  {(dueDates.has(day) || !stepDates.has(day)) && (
+                    <DayAssignments tasks={dueDates.get(day) ?? []} today={today} detailed={selected === day} />
+                  )}
+                  <DayStudySteps entries={stepDates.get(day)} today={today} />
                 </section>
               ))}
             </div>
@@ -125,11 +143,15 @@ export function CalendarPage() {
                 if (day < 1 || day > bounds.days) return <div key={key} className="study-calendar-cell" aria-hidden="true" />;
                 const assignments = dueDates.get(key) ?? [];
                 const label = fullDate.format(atDate(key));
+                const studyCount = stepDates.get(key)?.length ?? 0;
                 return (
                   <div key={key} className="study-calendar-cell" data-selected={selected === key || undefined}>
-                    <button type="button" className="study-calendar-date" aria-label={`${label}, ${assignments.length} due`}
+                    <button type="button" className="study-calendar-date" aria-label={`${label}, ${assignments.length} due${studyCount ? `, ${studyCount} study ${studyCount === 1 ? "step" : "steps"}` : ""}`}
                       aria-pressed={selected === key} aria-current={key === today ? "date" : undefined}
                       aria-controls="calendar-agenda" onClick={() => setDate(key)}><span>{day}</span></button>
+                    {studyCount > 0 && <button type="button" className="study-calendar-more study-calendar-step-count"
+                      aria-controls="calendar-agenda" aria-label={`Show study steps for ${label}`}
+                      onClick={() => setDate(key)}>{studyCount} study {studyCount === 1 ? "step" : "steps"}</button>}
                     {assignments.slice(0, 2).map((task) => (
                       <Link key={task.id} href={taskHref(task)} title={task.title}
                         data-status={taskStatus(task, today)} className="study-calendar-event">{task.title}</Link>
@@ -146,7 +168,10 @@ export function CalendarPage() {
         {!agendaOnly && state && selected && (
           <section className="study-calendar-agenda" id="calendar-agenda" aria-labelledby="calendar-agenda-date">
             <h2 id="calendar-agenda-date" aria-live="polite" aria-atomic="true">{fullDate.format(atDate(selected))}</h2>
-            <DayAssignments tasks={dueDates.get(selected) ?? []} today={today} detailed />
+            {(dueDates.has(selected) || !stepDates.has(selected)) && (
+              <DayAssignments tasks={dueDates.get(selected) ?? []} today={today} detailed />
+            )}
+            <DayStudySteps entries={stepDates.get(selected)} today={today} />
           </section>
         )}
       </div>

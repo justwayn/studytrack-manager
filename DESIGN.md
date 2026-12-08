@@ -74,6 +74,7 @@ Use DM Sans for controls, labels, body, and most headings. Apply Instrument Seri
 Use 20–24 px between major workspace groups and 8–16 px for related controls. Use content-width queries where a sidebar changes available width, such as Dashboard and Focus at 720 px, Planner at 620/460/355 px, and Deadlines at 540 px. Their short-screen rules also consider an 850 px viewport height. The phone sidebar drawer uses 767 px, Calendar switches to an agenda at 850 px viewport width, and Profile stacks at 680 px. Breakpoints belong to their surfaces.
 
 - **Dashboard and Planner:** Shorten overview rows on compact screens. Keep next steps and assignment controls near the top. Preserve the desktop progress ring and disclose checklist detail on demand.
+- **Study routine:** Use a compact Monday–Sunday strip in Planner. In the editor, align weekday controls, time fields, and daily totals in one row on desktop. Stack each day's time fields below its label on phones. Keep the availability bars and weekly totals together, with Save and Cancel visible below the scrolling area.
 - **Focus:** Use a spacious template grid or a compact duration selector, with the timer and primary action together.
 - **Deadlines and Calendar:** Lead with due timing and actionable assignments. Calendar pairs a month with a selected-day agenda on wider layouts and uses date groups on phones.
 - **Profile:** Standalone brand and back link, 1040 px content measure, and one 35:65 editor. Stack identity and fields on phones, with a full-width save action.

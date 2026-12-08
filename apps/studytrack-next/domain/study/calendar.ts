@@ -1,5 +1,5 @@
 import { atDate, dateKey } from "./planning";
-import type { Task } from "./schema";
+import type { Step, Task } from "./schema";
 
 export const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -21,6 +21,19 @@ export function tasksByDueDate(tasks?: Task[]) {
     const due = dates.get(task.due);
     if (due) due.push(task);
     else dates.set(task.due, [task]);
+  }
+  return dates;
+}
+
+export function unfinishedStepsByDate(tasks?: Task[]) {
+  const dates = new Map<string, { task: Task; step: Step }[]>();
+  for (const task of tasks ?? []) {
+    for (const step of task.steps) {
+      if (step.done) continue;
+      const day = dates.get(step.date) ?? [];
+      if (!dates.has(step.date)) dates.set(step.date, day);
+      day.push({ task, step });
+    }
   }
   return dates;
 }

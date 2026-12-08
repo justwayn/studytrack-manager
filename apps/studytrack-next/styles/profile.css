@@ -183,7 +183,7 @@
 .profile-editor .btn:hover { transform: none; box-shadow: none; }
 .profile-editor .profile-form-error { color: #f1a7a7; }
 .profile-save-status { color: var(--profile-accent); }
-.account-profile-logout { margin-top: 12px; }
+.account-profile-actions { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; }
 
 .account-profile :is(a, button, input):focus-visible,
 .profile-photo-picker input:focus-visible + .btn {

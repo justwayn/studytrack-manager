@@ -12,6 +12,7 @@
 | Mount checklist detail on demand | Use the planner's Radix Collapsible and keep checklists out of settled collapsed content. Preserve Animate UI checkbox behavior when visible. [Planner](../apps/studytrack-next/components/workspace/planner.tsx) |
 | Count active assignments, keep history | Count unfinished assignments identically in the UI and server. Keep completed work and protect available plan slots on reopen. [Rules](FEATURES.md) |
 | Keep My Profile standalone | Reuse Brand and form controls with server-authenticated data and the existing save action. Keep the assignment, notification, and timer providers scoped to study routes. [Profile](../apps/studytrack-next/app/profile/page.tsx) |
+| Store routine preferences with the workspace | The existing snapshot revision protects both dates and routine settings during concurrent saves. Planner reads both from one source and My Profile links to that editor. [Architecture](ARCHITECTURE.md#identity-and-storage) |
 
 ## Pending decisions and proposals
 

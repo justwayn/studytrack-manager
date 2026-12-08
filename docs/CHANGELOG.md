@@ -4,6 +4,16 @@ This records repository changes and checkpoints. See the [roadmap](ROADMAP.md) f
 
 ## Current working changes
 
+- Refined the routine editor and added a weekly availability strip in Planner. Capacity warnings show the affected dates, scheduled and preferred minutes, and a direct schedule edit action.
+
+- Personalized schedules now keep eligible steps before the deadline whenever all of them fit within preferred capacity.
+
+- Added an optional weekly study routine and automatic scheduling that accounts for preferred hours and existing workload. Planner flags overloaded days and oversized steps.
+
+- Added inline scheduling for unfinished Planner steps, with manual dates, return to automatic scheduling, deadline conflict feedback, and study-step entries in Calendar.
+
+- Added Planner checklist editing for step names, estimates, order, and removal. Completed-step removal requires confirmation, and removing the final step preserves the assignment status.
+
 - Removed the workspace entrance delay and made the frame the owner of load errors and retry. Shared the Select and segmented-control styles, aligned narrow control sizing, and standardized Past due wording.
 
 - Refined the workspace shell, account navigation, and deadline notifications. Updated landing and authentication presentation.

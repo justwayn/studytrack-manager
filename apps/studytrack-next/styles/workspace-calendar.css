@@ -163,3 +163,7 @@
   .study-calendar-layout { grid-template-columns: minmax(0, 1fr); }
   .study-calendar-month { padding: 12px; }
 }
+
+.study-calendar-steps { margin-block-start: 8px; }
+.study-calendar-steps p { margin: 4px 0 0; color: var(--text-secondary, #b0c6c9); font-size: 12px; overflow-wrap: anywhere; }
+.study-calendar-cell .study-calendar-step-count { color: var(--stm-workspace-accent); }

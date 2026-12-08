@@ -6,13 +6,35 @@ This describes the current Next.js implementation. [Testing](TESTING.md) tracks 
 
 | Surface | Implemented behavior |
 | --- | --- |
-| Assignments and Planner | Add, edit, delete, search, filter, and sort assignments. Capture title, subject, type, due date, priority, and notes. Assignment type supplies a starter checklist. Users can add steps, complete or reopen work, and rebuild dates for unfinished steps. Each task has up to 40 steps. |
+| Assignments and Planner | Add, edit, delete, search, filter, and sort assignments. Capture title, subject, type, due date, priority, and notes. Assignment type supplies a starter checklist. Users can add, rename, reorder, and remove steps, edit estimates, complete or reopen work, and set or rebuild dates for unfinished steps. Each task has up to 40 steps. |
 | Dashboard | Overview counts, next steps with direct step completion, upcoming active deadlines, and a month view with date-based To-do and a dedicated Past due group. |
 | Upcoming Deadlines | Chronological groups for upcoming work, with stable Past due and Completed filters. Cards show checklist progress and link to the plan. The nearest assignment can offer a contextual focus action. |
-| Study Calendar | Month navigation, today and selected-date states, direct assignment links and a selected-date agenda. Narrow layouts show a date-grouped agenda. |
+| Study Calendar | Month navigation, today and selected-date states, direct plan links and a selected-date agenda for assignment deadlines and unfinished study steps. Narrow layouts show a date-grouped agenda. |
 | Focus Session | Presets of 15/25/50 minutes and custom whole-minute durations from 1–180. Sessions can be linked to an assignment or entered from a contextual study step. Running and paused sessions are protected from replacement and require confirmation to reset from Focus. Completed sessions are saved by timer ID. The timer does not complete checklist steps automatically. |
 | Notifications | The workspace bell derives upcoming active deadlines due today through seven days out. It shows a count, previews up to eight due items and links to the full list and plans. |
 | Profile | Edit first and last name, age (13–120), and education level. Email is read-only. Preview an optional replacement photo before saving. Server checks JPG, PNG, or WebP, up to 2,000,000 bytes, decoded format and dimensions, and single-frame input. Log out remains a separate action. |
+
+## Checklist editing
+
+In Planner, **Edit checklist** shows draft progress and total estimated effort. It saves added steps, step names, estimates (1–240 whole minutes), ordering, and removals together. Cancel discards the draft. New steps get scheduled when saved, and adding them in the editor preserves the dates of existing steps. Renaming, estimate changes, and reordering preserve step IDs, scheduled dates, and completion. Planner highlights the first unfinished step and recalculates progress and remaining estimated minutes from the saved checklist. Removing completed steps requires confirmation. Removing the final step preserves the assignment's prior completion state. If steps remain, the normal all-steps-done rule applies. Adding an unfinished step to a completed assignment reopens it and requires an available active slot.
+
+## Study step scheduling
+
+In an expanded Planner checklist, **Edit schedule** lets students choose dates for unfinished steps and save or cancel all changes together. A date selected in the calendar is Manual. **Use automatic** redistributes the reset step using its position among unfinished automatic steps and leaves other stored dates in place. Earlier saved steps without a schedule mode are Automatic.
+
+Dates are local calendar days. A manually selected date may be in the past or on the assignment deadline, but cannot be after it. A deadline change that conflicts with an unfinished manual step is blocked until the student moves or resets the step or chooses a later deadline. Completed steps are read-only in the schedule editor and retain their dates and scheduling mode. A completed manual step beyond a revised deadline stays in history. Before reopening that step, extend the deadline to accommodate its saved date.
+
+Missed dates remain visible until explicitly changed, reset, or rebuilt. Rebuilding redistributes only unfinished automatic steps, including missed automatic steps. Deadline edits redistribute future and due-today automatic steps while preserving missed dates. Automatic scheduling for overdue assignments uses the current local day. Checklist edits preserve the dates of existing steps. Dashboard and Deadlines use scheduled dates for displayed next steps, and Study Calendar lists unfinished study steps alongside separate assignment deadlines.
+
+## Personalized study planning
+
+Open **Your study routine** in Planner or use **Edit study routine** in My Profile to open the same editor. Planner shows daily durations and a weekly total for configured routines. Each weekday can have its own study window or be disabled. An end time earlier than the start ends the following day. Daily and weekly totals count the union of available minutes, including Sunday night spill into Monday, even when the receiving day has no window of its own. Equal start and end times are invalid. Turn off **Use a personalized weekly routine** and save to return to default scheduling.
+
+With a routine, creating an assignment, adding a checklist step, returning a date to automatic, rebuilding a schedule, or redistributing after a deadline change uses the remaining preferred minutes on eligible local calendar dates. The planner counts unfinished work across active assignments, including manual dates, and excludes the steps being redistributed. It respects the order of the steps it moves and works around retained automatic dates when they are already in order. Existing work from other assignments keeps its dates.
+
+A backwards pass first checks whether all eligible steps fit by the calendar day before the deadline. If they do, a forward pass starts early and applies priority spacing within those bounds. Higher priorities prefer shorter gaps. If the full schedule needs more room, the planner retries with the deadline included. An assignment due today starts with that day's capacity.
+
+If a preferred fit falls short, the planner keeps the steps dated and intact. Fallback dates follow the existing date distribution where it fits between surrounding automatic steps. For each overloaded date, Planner shows combined unfinished work, preferred minutes, and the excess. Estimates longer than any preferred day in the remaining deadline window are listed separately. The warning opens the assignment's existing date editor. Routine, estimate, and completion changes refresh these messages without moving saved dates. Students can edit dates, complete steps, and use Focus Session outside preferred hours. Accounts without a routine keep the default scheduler.
 
 ## Plans and assignment limits
 

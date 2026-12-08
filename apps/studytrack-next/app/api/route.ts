@@ -1,4 +1,4 @@
-import { bodyLimit, studyDate, workspaceSchema } from "@/domain/study/schema";
+import { bodyLimit, stepRemovalConfirmationSchema, studyDate, workspaceSchema } from "@/domain/study/schema";
 import { validOrigin } from "@/server/auth/tokens";
 import {
   WorkspaceError, loadWorkspace, matchesWorkspaceCsrf, saveWorkspace, workspaceSession,
@@ -73,8 +73,15 @@ export async function POST(request: Request) {
     }
     const body = await readBody(request);
     const parsed = workspaceSchema.safeParse(body?.state);
-    if (!parsed.success) throw new WorkspaceError(422, "Invalid workspace data. Please check the assignment, study step or focus session fields.");
-    const { revision, insight } = await saveWorkspace(digest, expected, parsed.data, requestDay(request));
+    if (!parsed.success) {
+      if (parsed.error.issues.some((issue) => issue.path[0] === "studyRoutine")) {
+        throw new WorkspaceError(422, "Invalid study routine. Enter different start and end times for each enabled day.");
+      }
+      throw new WorkspaceError(422, "Invalid workspace data. Please check the assignment, study step or focus session fields.");
+    }
+    const confirmation = stepRemovalConfirmationSchema.optional().safeParse(body?.confirmedStepRemovals);
+    if (!confirmation.success) throw new WorkspaceError(422, "Invalid completed step removal confirmation.");
+    const { revision, insight } = await saveWorkspace(digest, expected, parsed.data, requestDay(request), confirmation.data);
     return Response.json({ saved: true, insight }, { headers: { ...headers, ETag: revision } });
   } catch (error) {
     return failure(error);

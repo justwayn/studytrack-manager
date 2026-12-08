@@ -27,9 +27,13 @@ const date = studyDate;
 const id = text(80);
 const unique = <T extends { id: string }>(items: T[]) => new Set(items.map((item) => item.id)).size === items.length;
 
-const step = z.looseObject({
-  id, title: text(400), minutes: z.number().int().min(1).max(240), date, done: z.boolean(),
+export const stepDetailsSchema = z.object({ title: text(400), minutes: z.number().int().min(1).max(240) });
+const step = z.looseObject({ ...stepDetailsSchema.shape, id, date, done: z.boolean(), scheduleMode: z.enum(["manual", "automatic"]).optional() });
+export const stepRemovalConfirmationSchema = z.object({
+  taskId: id,
+  stepIds: z.array(id).min(1).max(40).refine((ids) => new Set(ids).size === ids.length),
 });
+export type StepRemovalConfirmation = z.output<typeof stepRemovalConfirmationSchema>;
 const task = z.looseObject({
   id, title: text(400), subject: text(200), type: z.enum(taskTypes), due: date,
   priority: z.enum(priorities), notes: text(4000, true),
@@ -38,9 +42,17 @@ const task = z.looseObject({
 });
 const session = z.looseObject({ id, date, minutes: z.number().int().min(1).max(180) });
 
+export const studyWeekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+const studyTime = z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/);
+const studyWindow = z.strictObject({ start: studyTime, end: studyTime })
+  .refine(({ start, end }) => start !== end, "Choose different start and end times.");
+export const studyRoutineSchema = z.record(z.enum(studyWeekdays), studyWindow.nullable());
+export type StudyRoutine = z.output<typeof studyRoutineSchema>;
+
 export const workspaceSchema = z.object({
   tasks: z.array(task).refine(unique),
   sessions: z.array(session).max(5000).refine(unique),
+  studyRoutine: studyRoutineSchema.nullable().optional(),
 });
 export type Workspace = z.output<typeof workspaceSchema>;
 export type Task = z.output<typeof task>;
@@ -63,6 +75,51 @@ export function assignmentLimitError(tasks: Task[], plan: Plan, previous: Task[]
   // After a downgrade, allow progress on currently active work without using another slot.
   const previouslyActive = new Set(previous.filter((task) => !complete(task)).map((task) => task.id));
   if (active.some((task) => !previouslyActive.has(task.id))) return assignmentLimitMessage(plan);
+}
+
+export function checklistRemovalError(state: Workspace, previous: Workspace | null, confirmation?: StepRemovalConfirmation) {
+  const savedTasks = new Map(previous?.tasks.map((task) => [task.id, task]));
+  const confirmed = new Set(confirmation?.stepIds);
+  for (const task of state.tasks) {
+    const saved = savedTasks.get(task.id);
+    if (!saved?.steps.length) continue;
+    const retained = new Set(task.steps.map((step) => step.id));
+    for (const step of saved.steps) {
+      if (!step.done || retained.has(step.id)) continue;
+      if (confirmation?.taskId !== task.id || !confirmed.delete(step.id)) {
+        return "Confirm removal of completed steps before saving.";
+      }
+    }
+    if (!task.steps.length && complete(task) !== complete(saved)) {
+      return "Removing the final step must keep the assignment's completion status.";
+    }
+  }
+  if (confirmed.size) return "The confirmed steps are no longer eligible for removal.";
+}
+
+export function manualScheduleConflict(steps: Step[], due: string) {
+  return steps.find((step) => !step.done && step.scheduleMode === "manual" && step.date > due);
+}
+
+export function scheduleChangeError(state: Workspace, previous: Workspace | null, today: string) {
+  const saved = new Map(previous?.tasks.map((task) => [task.id, task.steps]));
+  for (const task of state.tasks) {
+    const conflict = manualScheduleConflict(task.steps, task.due);
+    if (conflict) return `“${conflict.title}” is scheduled after the assignment deadline. Move it or return it to automatic scheduling, or choose a later deadline.`;
+    const priorSteps = new Map(saved.get(task.id)?.map((step) => [step.id, step]));
+    for (const step of task.steps) {
+      const prior = priorSteps.get(step.id);
+      if (prior?.done && (prior.date !== step.date || prior.scheduleMode !== step.scheduleMode)) {
+        return "Completed step schedules are part of your history. Reopen the step before rescheduling it.";
+      }
+      if (state.studyRoutine && !step.done && step.scheduleMode !== "manual" &&
+        (prior?.date !== step.date || prior?.scheduleMode === "manual")) {
+        if (step.date < today) return "Use a manual date to schedule a study step in the past.";
+        if (task.due < today && step.date !== today) return "Automatic study dates for overdue assignments use today.";
+        if (task.due >= today && step.date > task.due) return "An automatic study date is after the assignment deadline.";
+      }
+    }
+  }
 }
 
 export function limitError(state: Workspace, plan: Plan, previous: Workspace | null) {

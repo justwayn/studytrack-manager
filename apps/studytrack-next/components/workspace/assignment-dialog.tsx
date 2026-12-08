@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import { FloatingField } from "@/components/auth/floating-field";
 import { DatePicker } from "@/components/shared/date-picker";
 import { FormSelect } from "@/components/shared/form-select";
-import { addDays, newTask, schedule } from "@/domain/study/planning";
+import { addDays, newTask, planStudySteps } from "@/domain/study/planning";
 import { priorities, taskTypes, type Task, type TaskFields } from "@/domain/study/schema";
 import { useWorkspace } from "./state";
 
@@ -105,13 +105,17 @@ function AssignmentDialog({ task, onCreated, onClose }: { task?: Task; onCreated
     setFormError("");
     const error = await mutate((draft) => {
       if (!task) {
-        draft.tasks.unshift(newTask(fields, today));
+        const created = newTask(fields, today);
+        if (draft.studyRoutine) created.steps = planStudySteps(created, draft, today);
+        draft.tasks.unshift(created);
         return;
       }
       const index = draft.tasks.findIndex((item) => item.id === task.id);
       if (index < 0) throw new Error("Assignment no longer exists.");
       const old = draft.tasks[index];
-      draft.tasks[index] = { ...old, ...fields, steps: old.due === fields.due ? old.steps : schedule(old.steps, fields.due, today) };
+      const updated = { ...old, ...fields };
+      if (old.due !== fields.due) updated.steps = planStudySteps(updated, draft, today, { keepMissed: true });
+      draft.tasks[index] = updated;
     }, task ? "Your plan has been updated." : "Your next chapter has a plan.");
     if (error) setFormError(error);
     else {

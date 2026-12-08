@@ -3,7 +3,7 @@
 import { ArrowRight, CalendarDays, CircleAlert, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { addDays, atDate, byDue, complete, daysUntil, dueLabel } from "@/domain/study/planning";
+import { addDays, atDate, byDue, complete, daysUntil, dueLabel, shortDate } from "@/domain/study/planning";
 import type { Task } from "@/domain/study/schema";
 import { PlannerFocus } from "./planner-focus";
 import { Heading, LoadingPlan, ProgressBar, taskHref } from "./task-elements";
@@ -138,11 +138,11 @@ function DeadlineCard({ task, today, nearest, completed }: {
       </div>
       {nearest && <div className="deadline-card-footer">
         <div className="deadline-next">
-          {next ? <><strong>Next step</strong><span>{next.title} · {next.minutes} min</span></>
+          {next ? <><strong>Next step</strong><span>{next.title} · {next.minutes} min · <time dateTime={next.date}>{shortDate(next.date)}</time></span></>
             : <span>No study steps yet.</span>}
         </div>
         <div className="deadline-card-actions">
-          {next && <PlannerFocus key={next.id} estimate={next.minutes} target={{ taskId: task.id, stepId: next.id }} />}
+          {next && <PlannerFocus key={`${next.id}:${next.minutes}`} estimate={next.minutes} target={{ taskId: task.id, stepId: next.id }} />}
           {openPlan}
         </div>
       </div>}

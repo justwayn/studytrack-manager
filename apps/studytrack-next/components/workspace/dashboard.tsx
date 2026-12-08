@@ -3,7 +3,7 @@
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, ListTodo, Play } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
-import { addDays, atDate, byDue, complete, daysUntil, dueLabel, shortDate } from "@/domain/study/planning";
+import { addDays, atDate, byDue, complete, daysUntil, shortDate } from "@/domain/study/planning";
 import { monthBounds, shiftMonth, tasksByDueDate, weekdays } from "@/domain/study/calendar";
 import type { Task } from "@/domain/study/schema";
 import { useResumableFocus } from "./focus-clock";
@@ -34,7 +34,7 @@ export function Dashboard({ firstName }: { firstName: string }) {
       if (deadlines.length < 4) deadlines.push({ task, remaining });
       const unfinished = task.steps.filter((step) => !step.done);
       upcomingSteps += unfinished.length;
-      if (unfinished.length && pending.length < 4) pending.push({ task, step: unfinished[0], remaining });
+      if (unfinished.length && pending.length < 4) pending.push({ task, step: unfinished[0], remaining: daysUntil(unfinished[0].date, today) });
     }
   }
   const progress = steps.length ? Math.round(done * 100 / steps.length) : 0;
@@ -91,8 +91,8 @@ export function Dashboard({ firstName }: { firstName: string }) {
                 <div className="next-step" key={task.id}>
                   <StepToggle step={step} task={task} />
                   <div><strong>{step.title}</strong><small>{task.subject} · {step.minutes} min</small></div>
-                  <time className="dashboard-v1-step-date" dateTime={task.due} title={dueLabel(task.due, today)}
-                    data-urgent={remaining <= 1 || undefined}>{remaining === 0 ? "Today" : remaining === 1 ? "Tomorrow" : shortDate(task.due)}</time>
+                  <time className="dashboard-v1-step-date" dateTime={step.date} title={`Study step scheduled for ${shortDate(step.date)}`}
+                    data-urgent={remaining <= 1 || undefined}>{remaining < 0 ? `Missed ${shortDate(step.date)}` : remaining === 0 ? "Today" : remaining === 1 ? "Tomorrow" : shortDate(step.date)}</time>
                 </div>
               )) : <div className="empty-state"><strong>A little breathing room.</strong>
                 <p>{pastDue.length ? <>No upcoming steps. See <a href="#dashboard-to-do">To-do</a> for assignments that are past due.</>

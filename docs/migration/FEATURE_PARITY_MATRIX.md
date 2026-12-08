@@ -69,3 +69,13 @@ Core functionality passed production-build fixture testing. Functional, settled 
 ## Active assignment quotas
 
 The current Next.js planner applies the 10, 100 and 500 assignment limits to active work. It preserves completed work and supports explicitly confirmed assignment deletion. The PHP and static demo baselines retain their original behavior. [Workspace quota and data behavior](WORKSPACE_ARCHITECTURE.md#data-and-plan-behavior).
+
+F1 extends the Next.js Planner with checklist renaming, estimate edits, reordering, and step removal with confirmation for completed work. The legacy baseline remains the reference for P10. [Checklist editing](../FEATURES.md#checklist-editing).
+
+F2 adds inline step scheduling and study-step Calendar entries to Next.js. Legacy due-date and checklist behavior remains the parity baseline. [Study step scheduling](../FEATURES.md#study-step-scheduling).
+
+F3 adds an account-level study routine and capacity-aware automatic dates to the Next.js Planner. Without a routine, the existing date distribution still applies. [Personalized study planning](../FEATURES.md#personalized-study-planning).
+
+F3.2 prefers dates before the deadline when all eligible automatic steps fit in preferred capacity. When they need more room, the deadline is included in the scheduling window. [Personalized study planning](../FEATURES.md#personalized-study-planning).
+
+F3.1 refines the routine editor and Planner summary. Overload warnings now show the affected dates and their scheduled, preferred, and excess minutes. [Personalized study planning](../FEATURES.md#personalized-study-planning).

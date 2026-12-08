@@ -1,7 +1,7 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
-import { activeAssignmentCount, bodyLimit, limitError, workspaceSchema, type Plan, type Workspace } from "@/domain/study/schema";
+import { activeAssignmentCount, bodyLimit, checklistRemovalError, limitError, scheduleChangeError, workspaceSchema, type Plan, type StepRemovalConfirmation, type Workspace } from "@/domain/study/schema";
 import { planInsight } from "@/domain/study/insights";
 import { db, transaction } from "@/server/db/pool";
 import { activeSession } from "@/server/auth/sessions";
@@ -62,6 +62,7 @@ function readSnapshot(raw: string | null) {
       tasks: Array.isArray(tasks) ? tasks.map((item) =>
         item && typeof item === "object" ? { ...item, steps: legacyList(item.steps) } : item) : tasks,
       sessions: legacyList(stored?.sessions),
+      studyRoutine: stored?.studyRoutine,
     });
     if (parsed.success) return parsed.data;
   } catch {
@@ -94,16 +95,24 @@ export async function loadActiveAssignmentCount(digest: Buffer) {
   }
 }
 
-export async function saveWorkspace(digest: Buffer, expected: string, state: Workspace, today: string) {
-  const encoded = JSON.stringify(state);
-  if (Buffer.byteLength(encoded) > bodyLimit) throw new WorkspaceError(413, "This workspace is too large to save.");
+export async function saveWorkspace(digest: Buffer, expected: string, state: Workspace, today: string, confirmation?: StepRemovalConfirmation) {
   return transaction(async (connection) => {
     const row = await owner(connection, digest, true);
     const plan = await effectivePlan(connection, row.id, row.stripe_customer_id);
     if (version(row, plan) !== expected) {
       throw new WorkspaceError(409, "Your workspace changed in another tab. Refresh it before saving again.");
     }
-    const error = limitError(state, plan, readSnapshot(row.workspace));
+    const previous = readSnapshot(row.workspace);
+    // Earlier snapshot clients omit the field. An explicit null restores default scheduling.
+    const next = state.studyRoutine === undefined && previous?.studyRoutine !== undefined
+      ? { ...state, studyRoutine: previous.studyRoutine } : state;
+    const encoded = JSON.stringify(next);
+    if (Buffer.byteLength(encoded) > bodyLimit) throw new WorkspaceError(413, "This workspace is too large to save.");
+    const removalError = checklistRemovalError(state, previous, confirmation);
+    if (removalError) throw new WorkspaceError(422, removalError);
+    const scheduleError = scheduleChangeError(next, previous, today);
+    if (scheduleError) throw new WorkspaceError(422, scheduleError);
+    const error = limitError(state, plan, previous);
     if (error) throw new WorkspaceError(403, error);
     await connection.execute("UPDATE users SET workspace = ? WHERE id = ?", [encoded, row.id]);
     return { revision: version({ ...row, workspace: encoded }, plan), insight: planInsight(state, plan, today) };

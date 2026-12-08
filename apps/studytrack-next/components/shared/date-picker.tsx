@@ -4,7 +4,7 @@ import { CalendarDays } from "lucide-react";
 import dynamic from "next/dynamic";
 import * as Popover from "radix-ui/popover";
 import { useId, useState } from "react";
-import { addDays, atDate, dateKey } from "@/domain/study/planning";
+import { addDays, atDate, dateKey, shortDate } from "@/domain/study/planning";
 
 const DatePickerCalendar = dynamic(() => import("./date-picker-calendar").then((module) => module.DatePickerCalendar), {
   loading: () => <p className="study-date-loading" role="status">Loading calendar…</p>,
@@ -72,5 +72,32 @@ export function DatePicker({ label, name, defaultValue, required, container, onE
         )}
       </Popover.Root>
     </div>
+  );
+}
+
+export function StepDatePicker({ date, due, label, onSelect }: {
+  date: string;
+  due: string;
+  label: string;
+  onSelect: (date: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" className="planner-schedule-date" aria-label={`Change date for ${label}, ${date}`}>
+          <CalendarDays size={15} aria-hidden="true" /><time dateTime={date}>{shortDate(date)}</time>
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content className="study-date-popover planner-schedule-popover" aria-label={`Schedule ${label}`}
+          align="end" sideOffset={6} collisionPadding={12} onOpenAutoFocus={(event) => event.preventDefault()}>
+          <DatePickerCalendar selected={atDate(date)} latest={atDate(due)} onSelect={(day) => {
+            onSelect(dateKey(day));
+            setOpen(false);
+          }} />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

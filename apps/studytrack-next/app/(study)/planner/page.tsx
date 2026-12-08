@@ -3,8 +3,8 @@ import "@/styles/workspace-planner.css";
 
 export const metadata = { title: "Study planner — StudyTrack Manager" };
 
-export default async function PlannerPage({ searchParams }: { searchParams: Promise<{ task?: string | string[] }> }) {
-  const { task } = await searchParams;
+export default async function PlannerPage({ searchParams }: { searchParams: Promise<{ task?: string | string[]; routine?: string }> }) {
+  const { task, routine } = await searchParams;
   const id = typeof task === "string" ? task : undefined;
-  return <Planner key={id} openTask={id} />;
+  return <Planner key={routine === "edit" ? "edit-routine" : id} openTask={id} editRoutine={routine === "edit"} />;
 }
