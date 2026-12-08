@@ -48,7 +48,7 @@ export function StudyRoutinePanel({ openOnLoad }: { openOnLoad: boolean }) {
         <p>{routine ? `${studyDuration(weekly)} available per week` : "Set preferred hours for automatic planning."}</p>
       </div>
       {routine && <RoutineWeek routine={routine} daily={daily} compact />}
-      <button ref={trigger} type="button" className="btn btn-outline btn-small" disabled={busy} onClick={() => setEditing(true)}>
+      <button ref={trigger} id="edit-study-routine" type="button" className="btn btn-outline btn-small" disabled={busy} onClick={() => setEditing(true)}>
         Edit routine
       </button>
       {editing && <RoutineEditor routine={routine ?? null} onClose={() => {

@@ -15,6 +15,7 @@ import { PlannerFocus } from "./planner-focus";
 import { Heading, LoadingPlan, ProgressBar } from "./task-elements";
 import { useWorkspace } from "./state";
 import { StudyRoutinePanel } from "./study-routine";
+import { StudyRecovery } from "./study-recovery";
 
 const filters = [["active", "In progress"], ["done", "Completed"], ["all", "All"]] as const;
 const sorts = { "Due date": "due", Priority: "priority", Name: "name" } as const;
@@ -22,7 +23,7 @@ type Filter = typeof filters[number][0];
 type SortLabel = keyof typeof sorts;
 
 export function Planner({ openTask, editRoutine }: { openTask?: string; editRoutine: boolean }) {
-  const { state, today, activeAssignments } = useWorkspace();
+  const { state, today, activeAssignments, revision, timerScope } = useWorkspace();
   const [filter, setFilter] = useState<Filter>(openTask ? "all" : "active");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortLabel>("Due date");
@@ -63,6 +64,7 @@ export function Planner({ openTask, editRoutine }: { openTask?: string; editRout
       </Heading>
       <PlannerStatistics tasks={assignments} today={today} />
       {state && <StudyRoutinePanel openOnLoad={editRoutine} />}
+      {state && revision && timerScope && <StudyRecovery key={timerScope} state={state} today={today} revision={revision} accountScope={timerScope} />}
       <div className="planner-toolbar">
         <div className="filter-tabs" role="group" aria-label="Assignment status">
           {filters.map(([id, label]) => <button key={id} type="button" data-filter={id} className={id === filter ? "active" : undefined}

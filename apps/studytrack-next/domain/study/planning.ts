@@ -17,7 +17,7 @@ export function addDays(days: number, base: string) {
 export const daysUntil = (due: string, today: string) => Math.round((atDate(due).getTime() - atDate(today).getTime()) / 86_400_000);
 export const shortDate = (date: string) => atDate(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 export const byDue = (a: Task, b: Task) => a.due.localeCompare(b.due);
-const priorityOrder = { High: 0, Medium: 1, Low: 2 };
+export const priorityOrder = { High: 0, Medium: 1, Low: 2 } as const;
 
 export function dueLabel(due: string, today: string) {
   const days = daysUntil(due, today);
@@ -44,7 +44,7 @@ export function schedule(steps: Step[], due: string, today: string, keepMissed =
 }
 
 const weekdayIndex = (date: string) => (atDate(date).getDay() + 6) % 7;
-const capacityOn = (daily: number[], date: string) => daily[weekdayIndex(date)];
+export const capacityOn = (daily: number[], date: string) => daily[weekdayIndex(date)];
 
 function maxCapacity(daily: number[], start: string, end: string) {
   let max = 0;
@@ -55,7 +55,7 @@ function maxCapacity(daily: number[], start: string, end: string) {
   return max;
 }
 
-function unfinishedLoad(tasks: Task[], movingTask?: Task, movingIds?: Set<string>) {
+export function unfinishedLoad(tasks: Task[], movingTask?: Task, movingIds?: Set<string>) {
   const load = new Map<string, number>();
   for (const task of tasks) {
     for (const step of task.steps) {

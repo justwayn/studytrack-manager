@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { dateKey, starterWorkspace } from "@/domain/study/planning";
-import { activeAssignmentCount, assignmentLimitError, planLimits, type Plan, type StepRemovalConfirmation, type Workspace } from "@/domain/study/schema";
+import { activeAssignmentCount, assignmentLimitError, planLimits, type Plan, type RecoveryApproval, type StepRemovalConfirmation, type Workspace } from "@/domain/study/schema";
+import type { ScheduleRecovery } from "@/domain/study/recovery";
 import type { PlanInsight } from "@/domain/study/insights";
 
 interface Snapshot {
@@ -24,11 +25,13 @@ async function read(signal?: AbortSignal): Promise<Snapshot> {
   return response.json();
 }
 
-async function save(snapshot: Snapshot, state: Workspace, signal?: AbortSignal, confirmedStepRemovals?: StepRemovalConfirmation) {
+async function save(
+  snapshot: Snapshot, state: Workspace, signal?: AbortSignal, confirmedStepRemovals?: StepRemovalConfirmation, recovery?: RecoveryApproval,
+) {
   const response = await fetch("/api?date=" + dateKey(), {
     method: "POST", signal,
     headers: { "Content-Type": "application/json", "X-CSRF-Token": snapshot.csrf, "If-Match": snapshot.revision },
-    body: JSON.stringify({ state, confirmedStepRemovals }),
+    body: JSON.stringify(recovery ? { recovery } : { state, confirmedStepRemovals }),
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -56,6 +59,7 @@ interface WorkspaceContext {
   atAssignmentLimit: boolean;
   insight: PlanInsight | null;
   timerScope: string | null;
+  revision: string | null;
   today: string;
   loading: boolean;
   busy: boolean;
@@ -64,6 +68,7 @@ interface WorkspaceContext {
   retryLoad: () => void;
   notify: (message: string) => void;
   mutate: (edit: (draft: Workspace) => void, success?: string, confirmation?: StepRemovalConfirmation) => Promise<string | null>;
+  applyRecovery: (proposal: ScheduleRecovery, revision: string) => Promise<string | null>;
 }
 
 const Context = createContext<WorkspaceContext | null>(null);
@@ -138,7 +143,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     toastTimer.current = setTimeout(() => setToast(""), 3200);
   }, []);
 
-  const mutate = useCallback(async (edit: (draft: Workspace) => void, success?: string, confirmation?: StepRemovalConfirmation) => {
+  const mutate = useCallback(async (
+    edit: (draft: Workspace) => void, success?: string, confirmation?: StepRemovalConfirmation, recovery?: RecoveryApproval,
+  ) => {
     const signal = lifetime.current?.signal;
     if (!snapshot?.state || !signal || signal.aborted) return "Your workspace could not be loaded.";
     if (saving.current) {
@@ -153,7 +160,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       edit(next);
       const quotaError = assignmentLimitError(next.tasks, snapshot.plan, snapshot.state.tasks);
       if (quotaError) throw new Error(quotaError);
-      const persisted = await save(snapshot, next, signal, confirmation);
+      const persisted = await save(snapshot, next, signal, confirmation, recovery);
       if (!signal.aborted) {
         setSnapshot(persisted);
         setError("");
@@ -174,12 +181,22 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [notify, snapshot]);
 
+  function applyRecovery(proposal: ScheduleRecovery, revision: string) {
+    return mutate((draft) => {
+      if (snapshot?.revision !== revision || proposal.approval.date !== dateKey()) {
+        throw new Error("This recovery suggestion is out of date. Review the latest schedule.");
+      }
+      draft.tasks = proposal.tasks;
+    }, "Suggested schedule applied.", undefined, proposal.approval);
+  }
+
   const activeAssignments = activeAssignmentCount(snapshot?.state?.tasks ?? []);
   return (
     <Context.Provider value={{
       state: snapshot?.state ?? null, plan: snapshot?.plan ?? "free", insight: snapshot?.insight ?? null, timerScope: snapshot?.timerScope ?? null,
+      revision: snapshot?.revision ?? null,
       activeAssignments, atAssignmentLimit: activeAssignments >= planLimits[snapshot?.plan ?? "free"].tasks,
-      today, loading: !snapshot && !error, busy, error, toast, retryLoad, notify, mutate,
+      today, loading: !snapshot && !error, busy, error, toast, retryLoad, notify, mutate, applyRecovery,
     }}>
       {children}
     </Context.Provider>

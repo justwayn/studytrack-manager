@@ -36,6 +36,14 @@ A backwards pass first checks whether all eligible steps fit by the calendar day
 
 If a preferred fit falls short, the planner keeps the steps dated and intact. Fallback dates follow the existing date distribution where it fits between surrounding automatic steps. For each overloaded date, Planner shows combined unfinished work, preferred minutes, and the excess. Estimates longer than any preferred day in the remaining deadline window are listed separately. The warning opens the assignment's existing date editor. Routine, estimate, and completion changes refresh these messages without moving saved dates. Students can edit dates, complete steps, and use Focus Session outside preferred hours. Accounts without a routine keep the default scheduler.
 
+## Adaptive schedule recovery
+
+Planner offers recovery when unfinished automatic steps have dates before today in the student's local calendar. The suggestion counts those steps and their estimated minutes. It shows the proposed workload by date, and the review lists each assignment, its original deadline, and each proposed date change. For a configured routine, the review shows unused preferred minutes before each deadline against the saved workload. Overlapping deadline windows share those minutes.
+
+Recovery uses the personalized scheduler in deadline order, with higher priority first on ties. Each proposed assignment counts as workload for the next assignment. Only missed automatic dates are eligible to move. Manual dates, completed steps, existing future work, order, and estimates are preserved. Overdue steps use today and keep the original deadline. Recovery reports overloaded dates and steps that reach their deadline. With default scheduling, preferred capacity is unknown.
+
+Reviewing, cancelling, and keeping the existing schedule leave dates as saved. The current tab remembers dismissals for the same account, workspace revision, and local day. Applying an approved proposal revalidates it against the current revision and saves all proposed dates together. If the proposal is stale, reopen the review from the updated Planner.
+
 ## Plans and assignment limits
 
 | Plan | Active assignments | Saved focus sessions |

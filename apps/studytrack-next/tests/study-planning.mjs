@@ -16,6 +16,7 @@ const hooks = registerHooks({
   },
 });
 const { planStudySteps, schedule, studyRoutineConflicts } = await import("../domain/study/planning.ts");
+const { suggestScheduleRecovery } = await import("../domain/study/recovery.ts");
 const { dailyStudyMinutes } = await import("../domain/study/routine.ts");
 const { studyRoutineSchema } = await import("../domain/study/schema.ts");
 hooks.deregister();
@@ -36,6 +37,58 @@ const window = (start, end) => ({ start, end });
 const hour = window("18:00", "19:00");
 const workspace = (studyRoutine, ...tasks) => ({ tasks, studyRoutine, sessions: [] });
 const dates = (steps) => steps.map(({ date }) => date);
+
+test("recovery reserves workload in deadline and priority order without changing the saved plan", () => {
+  const routine = { ...empty, Sunday: window("23:00", "01:00"), Tuesday: hour };
+  const high = assignment([step("Outline", 25, missed), step("Research", 20, missed)], { id: "high", due: tuesday, priority: "High" });
+  const low = assignment([step("Draft", 50, missed), step("Review draft", 10, tuesday)], { id: "low", due: tuesday, priority: "Low" });
+  const late = assignment([step("Practice", 30, missed)], { id: "late", due: wednesday, priority: "High" });
+  const fixed = assignment([
+    step("Reserved", 15, today, { scheduleMode: "manual" }),
+    step("Missed manual", 20, missed, { scheduleMode: "manual" }),
+    step("Done", 20, missed, { done: true }),
+  ], { id: "fixed" });
+  const saved = workspace(routine, low, late, fixed, high);
+  const copy = structuredClone(saved);
+  const recovery = suggestScheduleRecovery(saved, today);
+  assert.deepEqual(recovery.approval.changes, [
+    { taskId: high.id, stepId: "Outline", date: today },
+    { taskId: high.id, stepId: "Research", date: monday },
+    { taskId: low.id, stepId: "Draft", date: tuesday },
+    { taskId: late.id, stepId: "Practice", date: monday },
+  ]);
+  assert.deepEqual(recovery.assignments.map(({ preferredMinutes }) => preferredMinutes), [105, 105, 155]);
+  assert.deepEqual(recovery.days.map(({ minutes, scheduled, capacity }) => [minutes, scheduled, capacity]), [
+    [25, 40, 60], [50, 50, 60], [50, 60, 60],
+  ]);
+  assert.equal(recovery.totalMinutes, 125);
+  assert.equal(recovery.deadlineSteps, 1);
+  assert.equal(recovery.tasks[0].steps[1], low.steps[1]);
+  assert.equal(recovery.tasks[2], fixed);
+  assert.deepEqual(saved, copy);
+  assert.deepEqual(suggestScheduleRecovery(saved, today), recovery);
+  assert.equal(suggestScheduleRecovery({ ...saved, tasks: recovery.tasks }, today), undefined);
+  assert.equal(suggestScheduleRecovery(workspace(routine, fixed), today), undefined);
+});
+
+test("recovery reports capacity and deadline limits while keeping overdue dates and the default scheduler", () => {
+  const overdue = assignment([step("Overdue", 50, missed)], { id: "late", due: missed });
+  const urgent = assignment([step("Due today", 40, missed)], { id: "urgent", due: today });
+  const routine = { ...empty, Sunday: window("18:00", "18:30") };
+  const recovery = suggestScheduleRecovery(workspace(routine, urgent, overdue), today);
+  assert.equal(recovery.overdueAssignments, 1);
+  assert.equal(recovery.deadlineSteps, 1);
+  assert.equal(recovery.tasks[1].due, missed);
+  assert.deepEqual(recovery.assignments.map(({ preferredMinutes }) => preferredMinutes), [0, 0]);
+  assert.deepEqual(recovery.days, [{ date: today, minutes: 90, scheduled: 90, capacity: 30 }]);
+
+  const standard = assignment([step("First", 20, missed), step("Second", 30, missed), step("Future", 30, wednesday)]);
+  const defaultRecovery = suggestScheduleRecovery(workspace(undefined, standard), today);
+  assert.equal(defaultRecovery.hasRoutine, false);
+  assert.equal(defaultRecovery.assignments[0].preferredMinutes, null);
+  assert.deepEqual(dates(defaultRecovery.tasks[0].steps), [today, monday, wednesday]);
+  assert(defaultRecovery.days.every(({ capacity }) => capacity === null));
+});
 
 test("weekday totals merge overnight spill and overlapping windows across the week boundary", () => {
   const routine = {

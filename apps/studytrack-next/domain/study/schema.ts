@@ -25,6 +25,11 @@ export const studyDate = z.string().refine((value) => {
 });
 const date = studyDate;
 const id = text(80);
+export const recoveryApprovalSchema = z.strictObject({
+  date,
+  changes: z.array(z.strictObject({ taskId: id, stepId: id, date })).min(1),
+});
+export type RecoveryApproval = z.output<typeof recoveryApprovalSchema>;
 const unique = <T extends { id: string }>(items: T[]) => new Set(items.map((item) => item.id)).size === items.length;
 
 export const stepDetailsSchema = z.object({ title: text(400), minutes: z.number().int().min(1).max(240) });

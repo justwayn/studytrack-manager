@@ -79,3 +79,5 @@ F3 adds an account-level study routine and capacity-aware automatic dates to the
 F3.2 prefers dates before the deadline when all eligible automatic steps fit in preferred capacity. When they need more room, the deadline is included in the scheduling window. [Personalized study planning](../FEATURES.md#personalized-study-planning).
 
 F3.1 refines the routine editor and Planner summary. Overload warnings now show the affected dates and their scheduled, preferred, and excess minutes. [Personalized study planning](../FEATURES.md#personalized-study-planning).
+
+F6 adds opt-in recovery for missed automatic steps using the existing personalized scheduler and workspace save path. [Adaptive schedule recovery](../FEATURES.md#adaptive-schedule-recovery).

@@ -1,8 +1,9 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
-import { activeAssignmentCount, bodyLimit, checklistRemovalError, limitError, scheduleChangeError, workspaceSchema, type Plan, type StepRemovalConfirmation, type Workspace } from "@/domain/study/schema";
+import { activeAssignmentCount, bodyLimit, checklistRemovalError, limitError, scheduleChangeError, workspaceSchema, type Plan, type RecoveryApproval, type StepRemovalConfirmation, type Workspace } from "@/domain/study/schema";
 import { planInsight } from "@/domain/study/insights";
+import { suggestScheduleRecovery } from "@/domain/study/recovery";
 import { db, transaction } from "@/server/db/pool";
 import { activeSession } from "@/server/auth/sessions";
 import { keyedDigest, readToken } from "@/server/auth/tokens";
@@ -95,7 +96,17 @@ export async function loadActiveAssignmentCount(digest: Buffer) {
   }
 }
 
-export async function saveWorkspace(digest: Buffer, expected: string, state: Workspace, today: string, confirmation?: StepRemovalConfirmation) {
+type WorkspaceUpdate = { state: Workspace; confirmation?: StepRemovalConfirmation } | { recovery: RecoveryApproval };
+
+function recoveryState(previous: Workspace | null, approval: RecoveryApproval, today: string) {
+  const proposed = previous && today === approval.date ? suggestScheduleRecovery(previous, today) : undefined;
+  if (!previous || !proposed || JSON.stringify(proposed.approval.changes) !== JSON.stringify(approval.changes)) {
+    throw new WorkspaceError(409, "This recovery suggestion is out of date. Review the latest schedule.");
+  }
+  return { ...previous, tasks: proposed.tasks };
+}
+
+export async function saveWorkspace(digest: Buffer, expected: string, update: WorkspaceUpdate, today: string) {
   return transaction(async (connection) => {
     const row = await owner(connection, digest, true);
     const plan = await effectivePlan(connection, row.id, row.stripe_customer_id);
@@ -103,12 +114,13 @@ export async function saveWorkspace(digest: Buffer, expected: string, state: Wor
       throw new WorkspaceError(409, "Your workspace changed in another tab. Refresh it before saving again.");
     }
     const previous = readSnapshot(row.workspace);
+    const state = "recovery" in update ? recoveryState(previous, update.recovery, today) : update.state;
     // Earlier snapshot clients omit the field. An explicit null restores default scheduling.
     const next = state.studyRoutine === undefined && previous?.studyRoutine !== undefined
       ? { ...state, studyRoutine: previous.studyRoutine } : state;
     const encoded = JSON.stringify(next);
     if (Buffer.byteLength(encoded) > bodyLimit) throw new WorkspaceError(413, "This workspace is too large to save.");
-    const removalError = checklistRemovalError(state, previous, confirmation);
+    const removalError = checklistRemovalError(state, previous, "confirmation" in update ? update.confirmation : undefined);
     if (removalError) throw new WorkspaceError(422, removalError);
     const scheduleError = scheduleChangeError(next, previous, today);
     if (scheduleError) throw new WorkspaceError(422, scheduleError);

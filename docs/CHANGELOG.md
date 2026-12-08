@@ -4,6 +4,8 @@ This records repository changes and checkpoints. See the [roadmap](ROADMAP.md) f
 
 ## Current working changes
 
+- Added optional Planner recovery for missed automatic study dates, with a read-only preview and explicit, revision-checked approval.
+
 - Refined the routine editor and added a weekly availability strip in Planner. Capacity warnings show the affected dates, scheduled and preferred minutes, and a direct schedule edit action.
 
 - Personalized schedules now keep eligible steps before the deadline whenever all of them fit within preferred capacity.

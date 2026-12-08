@@ -24,12 +24,19 @@ Suite sources are in [tests/](../apps/studytrack-next/tests/). Coverage includes
 | Workspace loading | Simulate a slow load and a failed load. Check that placeholders track the request, one alert and Retry are available, and operation errors still appear independently. |
 | Dates and navigation | Check today, past due and upcoming, local-date boundaries, month changes, day overflow and selected-day links, notification previews, and deep links to the correct assignment. |
 | Study routine | Try weekday and overnight windows, overlapping Sunday-to-Monday availability, and clearing the routine. Confirm that preference and estimate edits keep saved dates, then rebuild an assignment that competes with existing scheduled work. Check that the shortest supported viewport can scroll through Sunday while keeping Save and Cancel available. |
+| Schedule recovery | Preview missed automatic steps across assignments and confirm the revision stays the same. Check that keeping or cancelling dismisses the same suggestion in the tab. Approve a fresh preview and try approving a stale preview after another tab saves. |
 | Focus | Test presets and custom limits, contextual start, pause/resume, cancellation and confirmation of reset, restore on navigation, and one history entry per completion. |
 | Authentication | Verify protected routes, registration/resend/reset, session expiry, logout, provider errors, and persistence with another test account. Use provider fixtures unless authorized to use real integrations. |
 | Profile | Test real fixture values, legacy education, focus order, no-photo edits, valid and invalid uploads including the size boundary, unsaved preview, repeat save, stored photo after reload, and accessible success/error feedback. |
 | Subscriptions | Check Free fallback, checkout ownership, retries, reconciliation, and entitlement changes with fixture or approved Stripe sandbox data. Confirm hosted Free MVP leaves billing disabled. |
 
 ## Evidence status
+
+### F6 adaptive schedule recovery
+
+- ESLint, strict TypeScript, the isolated production build, 11 scheduling and recovery domain tests, the full workspace regression suite, and `git diff --check` passed on Node 24.14.1. The workspace suite used disposable MySQL 8.4.11, PHP 8.4.1, and headless Chromium.
+- Domain tests cover deadline and priority order, previously proposed workload, overnight rollover, capacity and overdue limits, default scheduling, and preservation of manual, completed, and future steps. Workspace tests confirm that preview and dismissal leave stored dates and the revision unchanged. They exercise approval, stale and tampered proposals, a mismatched planning day, account isolation, and concurrent approvals.
+- Inspected the suggestion and review at 1440 × 900, 390 × 700, and 320 × 550. The sample distributes 95 minutes across two dates. A separate fixture shows capacity and overdue warnings. Set `STUDYTRACK_RECOVERY_SCREENSHOTS` when running `test:workspace` to capture the views.
 
 ### F3.1 study routine UI
 

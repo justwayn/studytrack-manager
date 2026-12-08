@@ -1,4 +1,4 @@
-import { bodyLimit, stepRemovalConfirmationSchema, studyDate, workspaceSchema } from "@/domain/study/schema";
+import { bodyLimit, recoveryApprovalSchema, stepRemovalConfirmationSchema, studyDate, workspaceSchema } from "@/domain/study/schema";
 import { validOrigin } from "@/server/auth/tokens";
 import {
   WorkspaceError, loadWorkspace, matchesWorkspaceCsrf, saveWorkspace, workspaceSession,
@@ -72,6 +72,14 @@ export async function POST(request: Request) {
       throw new WorkspaceError(428, "Load your current workspace before saving.");
     }
     const body = await readBody(request);
+    if (body?.recovery !== undefined) {
+      const approval = recoveryApprovalSchema.safeParse(body.recovery);
+      if (!approval.success || body.state !== undefined || body.confirmedStepRemovals !== undefined) {
+        throw new WorkspaceError(422, "Invalid schedule recovery approval.");
+      }
+      const { revision, insight } = await saveWorkspace(digest, expected, { recovery: approval.data }, requestDay(request));
+      return Response.json({ saved: true, insight }, { headers: { ...headers, ETag: revision } });
+    }
     const parsed = workspaceSchema.safeParse(body?.state);
     if (!parsed.success) {
       if (parsed.error.issues.some((issue) => issue.path[0] === "studyRoutine")) {
@@ -81,7 +89,7 @@ export async function POST(request: Request) {
     }
     const confirmation = stepRemovalConfirmationSchema.optional().safeParse(body?.confirmedStepRemovals);
     if (!confirmation.success) throw new WorkspaceError(422, "Invalid completed step removal confirmation.");
-    const { revision, insight } = await saveWorkspace(digest, expected, parsed.data, requestDay(request), confirmation.data);
+    const { revision, insight } = await saveWorkspace(digest, expected, { state: parsed.data, confirmation: confirmation.data }, requestDay(request));
     return Response.json({ saved: true, insight }, { headers: { ...headers, ETag: revision } });
   } catch (error) {
     return failure(error);

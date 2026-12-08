@@ -12,6 +12,8 @@
 | Verified | F2 customizable study schedules | Disposable workspace suite and Chromium review at 1440, 390, and 320 px. Inline Planner dates and automatic reset, deadline conflict handling, plus Calendar study-step entries. [Schedule rules](FEATURES.md#study-step-scheduling) |
 | Verified | F3 personalized study planning | Domain tests, disposable workspace regression suite, and Chromium review at 1440, 390, and 320 px. [Feature rules](FEATURES.md#personalized-study-planning) · [Testing](TESTING.md#f3-personalized-study-planning) |
 | Verified | F3.1 study routine UI refinement | Seven-day overview, wider editor, and date-specific capacity warnings verified in Chromium. [Testing](TESTING.md#f31-study-routine-ui) |
+| Deferred | F4 and F5 | Outside adaptive schedule recovery. |
+| Verified | F6 adaptive schedule recovery | Planner review and atomic approval verified with domain tests, disposable workspace regression, and Chromium. [Testing](TESTING.md#f6-adaptive-schedule-recovery) |
 | In progress | Acceptance of the current UI revisions | Review compact layouts, focus order and restoration, touch targets, and section reflow. Verify the photo preview/save/reset flows and compact duration selector. [Checklist](TESTING.md) |
 | Planned | Cross-page consistency and remaining accessibility findings | Align due-status wording and controls where useful. Recheck historical contrast and landmark findings against current pages. [Audit](migration/PHASE_7_AUDIT.md) |
 | Planned | Current regression and performance baseline | Run authorized disposable-fixture regressions and measure slow-device and authenticated paths. [Testing](TESTING.md) · [Performance](PERFORMANCE.md) |

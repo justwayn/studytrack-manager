@@ -184,6 +184,148 @@ export async function checkWorkspace({ origin, phpOrigin, snapshots, browser, op
   await checkStudyRoutine({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword });
 }
 
+async function checkScheduleRecovery({ origin, harness, other }) {
+  const { page } = harness;
+  const captures = process.env.STUDYTRACK_RECOVERY_SCREENSHOTS;
+  if (captures) mkdirSync(captures, { recursive: true });
+  const missed = "2026-12-05";
+  const monday = "2026-12-07";
+  const tuesday = "2026-12-08";
+  const first = { ...sample("recovery-outline"), title: "Research methods", due: monday, steps: [
+    { id: "outline", title: "Create research outline", date: missed, minutes: 25, done: false },
+    { id: "concepts", title: "Review programming concepts", date: missed, minutes: 20, done: false },
+    { id: "manual", title: "Manual study date", date: missed, minutes: 10, done: false, scheduleMode: "manual" },
+    { id: "complete", title: "Completed research notes", date: missed, minutes: 10, done: true },
+  ] };
+  const second = { ...sample("recovery-draft"), title: "Writing workshop", due: tuesday, steps: [
+    { id: "draft", title: "Write the first draft", date: missed, minutes: 50, done: false },
+    { id: "review", title: "Review citations", date: tuesday, minutes: 15, done: false },
+  ] };
+  const fixed = { ...sample("recovery-fixed"), title: "Daily practice", steps: [
+    { id: "practice", title: "Practice problems", date: today, minutes: 15, done: false },
+  ] };
+  const fixture = { tasks: [second, fixed, first], sessions: [], studyRoutine: {
+    Monday: null, Tuesday: null, Wednesday: null, Thursday: null, Friday: null, Saturday: null,
+    Sunday: { start: "23:00", end: "01:00" },
+  } };
+  const approval = { date: today, changes: [
+    { taskId: first.id, stepId: "outline", date: today },
+    { taskId: first.id, stepId: "concepts", date: today },
+    { taskId: second.id, stepId: "draft", date: monday },
+  ] };
+  const approve = (target, snapshot, recovery = approval) => post(target, snapshot, undefined, {}, { recovery });
+  async function seed() {
+    assert.equal((await post(harness, await get(harness), { ...fixture, studyRoutine: null })).status(), 200);
+    assert.equal((await post(harness, await get(harness), fixture)).status(), 200);
+  }
+  await seed();
+  await page.goto(origin + "/planner");
+  const panel = page.getByRole("region", { name: "Let's get back on track." });
+  const reviewButton = panel.getByRole("button", { name: "Review suggested schedule" });
+  const dialog = page.getByRole("dialog", { name: "Review your new schedule" });
+  const apply = dialog.getByRole("button", { name: "Apply suggested schedule" });
+  await panel.getByText("3 missed study steps · 95 min · 2 assignments").waitFor();
+  const baseline = await get(harness);
+  assert.deepEqual(baseline.state, fixture);
+  await panel.getByRole("button", { name: "Keep existing schedule" }).click();
+  await panel.waitFor({ state: "hidden" });
+  await page.reload();
+  await page.getByRole("button", { name: "Edit routine", exact: true }).waitFor();
+  assert.equal(await panel.count(), 0);
+  assert.equal((await get(harness)).revision, baseline.revision);
+
+  const revised = { ...fixture, tasks: [{ ...second, notes: "Draft due this week" }, fixed, first] };
+  assert.equal((await post(harness, baseline, revised)).status(), 200);
+  await page.reload();
+  const current = await get(harness);
+  const desktop = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [390, 700], [320, 550]]) {
+    await page.setViewportSize({ width, height });
+    await panel.getByText("45 min", { exact: true }).waitFor();
+    await panel.getByText("50 min", { exact: true }).waitFor();
+    await panel.getByText(/fit within preferred hours/).waitFor();
+    await panel.scrollIntoViewIfNeeded();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (captures) await page.screenshot({ path: join(captures, `recovery-${width}.png`), animations: "disabled" });
+    await reviewButton.click();
+    await dialog.getByText("Research methods", { exact: true }).waitFor();
+    await dialog.getByText("Writing workshop", { exact: true }).waitFor();
+    await dialog.getByText("3 proposed date changes").waitFor();
+    assert.deepEqual(await dialog.locator("del time").evaluateAll((times) => times.map((time) => time.dateTime)), [missed, missed, missed]);
+    assert.deepEqual(await dialog.locator(".recovery-change-dates > time").evaluateAll((times) => times.map((time) => time.dateTime)), [today, today, monday]);
+    const box = await dialog.boundingBox();
+    assert(box && box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height);
+    assert(await apply.evaluate((button) => button.getBoundingClientRect().bottom <= innerHeight));
+    assert(await dialog.locator(".recovery-review-body").evaluate((element) => element.scrollWidth <= element.clientWidth));
+    if (captures) await page.screenshot({ path: join(captures, `recovery-review-${width}.png`), animations: "disabled" });
+    assert.deepEqual((await get(harness)).state, revised);
+    assert.equal((await get(harness)).revision, current.revision);
+    assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate((button) => button.getBoundingClientRect().bottom <= innerHeight));
+    if (width === 320) {
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    } else {
+      // Reload discards the open preview and leaves the saved revision available for review.
+      await page.reload();
+    }
+    await dialog.waitFor({ state: "hidden" });
+  }
+  await panel.waitFor({ state: "hidden" });
+  assert.equal((await get(harness)).revision, current.revision);
+  await page.setViewportSize(desktop);
+
+  const modified = structuredClone(revised);
+  modified.tasks[0].steps[0].minutes = 55;
+  assert.equal((await post(harness, current, modified)).status(), 200);
+  await page.reload();
+  await reviewButton.click();
+  const changed = await get(harness);
+  const noCapacity = { ...modified, studyRoutine: { ...fixture.studyRoutine, Sunday: null }, tasks: [
+    { ...modified.tasks[0], due: missed }, fixed, first,
+  ] };
+  // The future review step can stay saved while the assignment moves past due.
+  assert.equal((await post(harness, changed, noCapacity)).status(), 200);
+  await apply.click();
+  await dialog.getByRole("alert").getByText(/workspace changed/).waitFor();
+  assert(await apply.isDisabled());
+  assert.deepEqual((await get(harness)).state, noCapacity);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await panel.getByText(/exceeds preferred study time/).waitFor();
+  await panel.getByText(/assignment is already overdue/).waitFor();
+  if (captures) await page.screenshot({ path: join(captures, "recovery-warnings.png"), animations: "disabled" });
+
+  const overloaded = await get(harness);
+  assert.equal((await post(harness, overloaded, revised)).status(), 200);
+  await page.reload();
+  const beforeApply = await get(harness);
+  assert.equal((await approve(harness, beforeApply, { ...approval, date: missed })).status(), 409);
+  const tampered = structuredClone(approval);
+  tampered.changes[0].stepId = "manual";
+  assert.equal((await approve(harness, beforeApply, tampered)).status(), 409);
+  assert.deepEqual((await get(harness)).state, revised);
+  await reviewButton.click();
+  await apply.click();
+  await dialog.waitFor({ state: "hidden" });
+  await panel.waitFor({ state: "hidden" });
+  const saved = await get(harness);
+  assert.deepEqual(saved.state.tasks[0].steps, [{ ...second.steps[0], date: monday }, second.steps[1]]);
+  assert.deepEqual(saved.state.tasks[1], fixed);
+  assert.deepEqual(saved.state.tasks[2].steps, [
+    { ...first.steps[0], date: today }, { ...first.steps[1], date: today }, ...first.steps.slice(2),
+  ]);
+  assert.deepEqual(saved.state.studyRoutine, fixture.studyRoutine);
+
+  await seed();
+  const raceRevision = await get(harness);
+  const isolated = await get(other);
+  assert.equal((await approve(other, { ...raceRevision, csrf: isolated.csrf })).status(), 409);
+  assert.equal((await approve(other, isolated)).status(), 409);
+  assert.deepEqual((await get(other)).state, isolated.state);
+  const race = await Promise.all([approve(harness, raceRevision), approve(harness, raceRevision)]);
+  assert.deepEqual(race.map((response) => response.status()).sort(), [200, 409]);
+  assert.deepEqual((await get(harness)).state.tasks.map(({ steps }) => steps), saved.state.tasks.map(({ steps }) => steps));
+  console.log("PASS: recovery previews are read-only, dismissal is remembered, capacity and overdue status are shown, and approvals are atomic, isolated, and revision checked.");
+}
+
 async function checkStudyRoutine({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword }) {
   const harness = await openBrowser(origin);
   const { page } = harness;
@@ -400,16 +542,20 @@ async function checkStudyRoutine({ origin, openBrowser, login, otherEmail, other
   const cleared = await get(again);
   assert.equal(cleared.state.studyRoutine, null);
   assert.deepEqual(cleared.state.tasks, current.state.tasks);
-  await again.context.close();
-
   const unrelated = await openBrowser(origin);
   await stableWorkspace(unrelated, login, legacyEmail, legacyPassword);
   const separate = await get(unrelated);
   assert.equal(separate.state.studyRoutine, undefined);
   assert.equal((await post(unrelated, { ...current, csrf: separate.csrf }, current.state)).status(), 409);
   assert.deepEqual((await get(unrelated)).state, separate.state);
-  await unrelated.context.close();
   console.log("PASS: routine editing, responsive layout, capacity and conflict updates, rebuilding, creation and adding, preference persistence, concurrent saves, and isolation.");
+  try {
+    // Reuse authenticated fixtures within the suite's login rate limit.
+    await checkScheduleRecovery({ origin, harness: again, other: unrelated });
+  } finally {
+    await again.context.close();
+    await unrelated.context.close();
+  }
 }
 
 async function checkStepScheduling({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword }) {
