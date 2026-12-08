@@ -11,7 +11,7 @@ import { useWorkspace } from "./state";
 
 const priorityTones = { Medium: "amber", High: "coral", Low: "mint" } as const;
 
-const OpenAssignment = createContext<(task?: Task, onCreated?: () => void) => void>(() => {});
+const OpenAssignment = createContext<(task?: Task, onCreated?: () => void, focusPriority?: boolean) => void>(() => {});
 
 export function useAssignmentDialog() { return useContext(OpenAssignment); }
 
@@ -25,20 +25,23 @@ export function AddAssignment({ children = "＋ Add assignment", className = "bt
 }
 
 export function AssignmentDialogs({ children }: { children: ReactNode }) {
-  const [editor, setEditor] = useState<{ task?: Task; onCreated?: () => void } | null>(null);
+  const [editor, setEditor] = useState<{ task?: Task; onCreated?: () => void; focusPriority?: boolean } | null>(null);
   return (
-    <OpenAssignment.Provider value={(task, onCreated) => setEditor({ task, onCreated })}>
+    <OpenAssignment.Provider value={(task, onCreated, focusPriority) => setEditor({ task, onCreated, focusPriority })}>
       {children}
       {editor && <AssignmentDialog {...editor} onClose={() => setEditor(null)} />}
     </OpenAssignment.Provider>
   );
 }
 
-function AssignmentDialog({ task, onCreated, onClose }: { task?: Task; onCreated?: () => void; onClose: () => void }) {
+function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
+  task?: Task; onCreated?: () => void; focusPriority?: boolean; onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const editTrigger = useRef<Element | null>(null);
+  const priorityTrigger = useRef<HTMLButtonElement>(null);
   const returnToEditor = useRef(false);
   const deleted = useRef(false);
   const [formError, setFormError] = useState("");
@@ -55,8 +58,9 @@ function AssignmentDialog({ task, onCreated, onClose }: { task?: Task; onCreated
     if (element && !element.open) {
       editTrigger.current = document.activeElement;
       element.showModal();
+      if (focusPriority) priorityTrigger.current?.focus();
     }
-  }, []);
+  }, [focusPriority]);
 
   useEffect(() => {
     const element = confirmation.current;
@@ -192,7 +196,7 @@ function AssignmentDialog({ task, onCreated, onClose }: { task?: Task; onCreated
         <div className="form-grid">
           <DatePicker label="Due date" name="due" defaultValue={task?.due ?? addDays(5, today)} required
             container={() => dialog.current} onExitEscape={() => dismiss()} />
-          <FormSelect label="Priority" name="priority" options={priorities} defaultValue={task?.priority ?? priorities[0]}
+          <FormSelect label="Priority" name="priority" options={priorities} defaultValue={task?.priority ?? priorities[0]} triggerRef={priorityTrigger}
             tones={priorityTones} container={() => dialog.current} />
         </div>
         <label>Notes <span className="muted">(optional)</span><textarea name="notes" defaultValue={task?.notes} maxLength={1000} rows={3} placeholder="What do you need to remember?" /></label>

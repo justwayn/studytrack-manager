@@ -41,13 +41,14 @@ function RecoveryNotices({ proposal, detailed = false }: { proposal: ScheduleRec
   );
 }
 
-export function StudyRecovery({ state, today, revision, accountScope }: {
-  state: NonNullable<ReturnType<typeof useWorkspace>["state"]>; today: string; revision: string; accountScope: string;
+export function StudyRecovery({ state, today, revision, accountScope, reopen }: {
+  state: NonNullable<ReturnType<typeof useWorkspace>["state"]>; today: string; revision: string; accountScope: string; reopen: boolean;
 }) {
   const { busy, applyRecovery } = useWorkspace();
   const proposal = useMemo(() => suggestScheduleRecovery(state, today), [state, today]);
   const storageKey = `studytrack.recovery-dismissed.${accountScope}`;
   const [dismissed, setDismissed] = useState(() => {
+    if (reopen) return null;
     try { return sessionStorage.getItem(storageKey); } catch { return null; }
   });
   const [review, setReview] = useState<{ proposal: ScheduleRecovery; revision: string; key: string } | null>(null);

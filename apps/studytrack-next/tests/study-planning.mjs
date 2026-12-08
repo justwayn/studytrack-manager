@@ -15,10 +15,11 @@ const hooks = registerHooks({
     return nextLoad(url, url.startsWith(domain) && url.endsWith(".ts") ? { ...context, format: "module-typescript" } : context);
   },
 });
-const { planStudySteps, schedule, studyRoutineConflicts } = await import("../domain/study/planning.ts");
+const { filterTasks, planStudySteps, schedule, studyRoutineConflicts } = await import("../domain/study/planning.ts");
 const { suggestScheduleRecovery } = await import("../domain/study/recovery.ts");
+const { studyReminders, defaultReminderPreferences } = await import("../domain/study/reminders.ts");
 const { dailyStudyMinutes } = await import("../domain/study/routine.ts");
-const { studyRoutineSchema } = await import("../domain/study/schema.ts");
+const { studyRoutineSchema, reminderPreferencesSchema, plannerSortSchema } = await import("../domain/study/schema.ts");
 hooks.deregister();
 
 const today = "2026-12-06";
@@ -37,6 +38,49 @@ const window = (start, end) => ({ start, end });
 const hour = window("18:00", "19:00");
 const workspace = (studyRoutine, ...tasks) => ({ tasks, studyRoutine, sessions: [] });
 const dates = (steps) => steps.map(({ date }) => date);
+
+test("reminders group by assignment, calculate unfinished effort, and update stale dates and completion", () => {
+  const overlapping = assignment([step("Today", 25), step("Missed", 35, missed), step("Done", 240, missed, { done: true })],
+    { id: "today", due: today });
+  const overdue = assignment([], { id: "overdue", due: missed });
+  const upcoming = assignment([], { id: "upcoming", due: "2026-12-13" });
+  const outside = assignment([], { id: "outside", due: "2026-12-14" });
+  const missedManual = assignment([step("Manual", 20, missed, { scheduleMode: "manual" })], { id: "manual", due: outside.due });
+  const completed = assignment([step("Complete", 40, missed, { done: true })], { id: "completed", due: today });
+  const tasks = [overlapping, overdue, upcoming, outside, missedManual, completed];
+  const result = studyReminders(tasks, today);
+  assert.equal(result.count, 4);
+  assert.equal(result.hasRecoverableSteps, true);
+  assert.deepEqual(result.sections.map(({ reminders }) => reminders.map(({ task }) => task.id)),
+    [["overdue"], ["today"], [], ["manual"], ["upcoming"]]);
+  const first = result.sections[1].reminders[0];
+  assert.deepEqual(first.remaining, { count: 2, minutes: 60 });
+  assert.deepEqual(first.stepsToday, { count: 1, minutes: 25 });
+  assert.deepEqual(first.missedSteps, { count: 1, minutes: 35 });
+  const muted = studyReminders(tasks, today, { ...defaultReminderPreferences, dueToday: false, missedSteps: false });
+  assert.equal(muted.count, 3);
+  assert.equal(muted.hasRecoverableSteps, false);
+  assert.equal(muted.sections[2].reminders[0].deadline, undefined);
+  assert.equal(studyReminders([missedManual], today).hasRecoverableSteps, false);
+  assert.equal(studyReminders([{ ...overlapping, due: "2026-12-14", steps: overlapping.steps.map((item) =>
+    item.id === "Today" ? { ...item, date: monday } : { ...item, done: true }) }], today).count, 0);
+  assert(reminderPreferencesSchema.safeParse(defaultReminderPreferences).success);
+  assert(!reminderPreferencesSchema.safeParse({ ...defaultReminderPreferences, overdue: "false" }).success);
+  assert(!reminderPreferencesSchema.safeParse({ overdue: false }).success);
+});
+
+test("saved Planner sorting uses the existing independent priority, name, and due date orders", () => {
+  const tasks = [
+    assignment([], { id: "medium", title: "Astronomy", priority: "Medium", due: monday }),
+    assignment([], { id: "low", title: "Biology", priority: "Low", due: today }),
+    assignment([], { id: "high", title: "Chemistry", priority: "High", due: thursday }),
+  ];
+  const sorted = (value) => filterTasks(tasks, "all", "", plannerSortSchema.parse(value)).map(({ id }) => id);
+  assert.deepEqual(sorted("priority"), ["high", "medium", "low"]);
+  assert.deepEqual(sorted("name"), ["medium", "low", "high"]);
+  assert.deepEqual(sorted("due"), ["low", "medium", "high"]);
+  assert(!plannerSortSchema.safeParse("urgency").success);
+});
 
 test("recovery reserves workload in deadline and priority order without changing the saved plan", () => {
   const routine = { ...empty, Sunday: window("23:00", "01:00"), Tuesday: hour };

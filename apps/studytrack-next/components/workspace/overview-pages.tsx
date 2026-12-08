@@ -6,7 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { addDays, atDate, byDue, complete, daysUntil, dueLabel, shortDate } from "@/domain/study/planning";
 import type { Task } from "@/domain/study/schema";
 import { PlannerFocus } from "./planner-focus";
-import { Heading, LoadingPlan, ProgressBar, taskHref } from "./task-elements";
+import { Heading, LoadingPlan, PriorityLabel, ProgressBar, taskHref } from "./task-elements";
 import { useWorkspace } from "./state";
 
 type Filter = "upcoming" | "overdue" | "completed";
@@ -123,7 +123,7 @@ function DeadlineCard({ task, today, nearest, completed }: {
           <h3>{task.title}</h3>
           <div className="deadline-meta">
             <span>{task.subject}{nearest && ` · ${task.type}`}</span>
-            <span className={`deadline-priority ${task.priority.toLowerCase()}`}>{task.priority} priority</span>
+            <PriorityLabel priority={task.priority} />
           </div>
         </div>
         <div className="deadline-card-status">

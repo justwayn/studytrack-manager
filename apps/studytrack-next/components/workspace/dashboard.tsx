@@ -8,7 +8,7 @@ import { monthBounds, shiftMonth, tasksByDueDate, weekdays } from "@/domain/stud
 import type { Task } from "@/domain/study/schema";
 import { useResumableFocus } from "./focus-clock";
 import { AddAssignment } from "./assignment-dialog";
-import { DateBlock, LoadingPlan, StepToggle, taskHref } from "./task-elements";
+import { DateBlock, LoadingPlan, PriorityLabel, StepToggle, taskHref } from "./task-elements";
 import { useWorkspace } from "./state";
 
 export function Dashboard({ firstName }: { firstName: string }) {
@@ -117,7 +117,7 @@ export function Dashboard({ firstName }: { firstName: string }) {
                   <div className="dashboard-v1-assignment">
                     <span className="dashboard-v1-deadline-title">{task.title}</span>
                     <div className="dashboard-v1-assignment-meta">
-                      <Priority task={task} />
+                      <PriorityLabel priority={task.priority} />
                       <span>{task.subject}</span>
                     </div>
                   </div>
@@ -132,10 +132,6 @@ export function Dashboard({ firstName }: { firstName: string }) {
       <PlanInsights />
     </div>
   );
-}
-
-function Priority({ task }: { task: Task }) {
-  return <span className={`dashboard-v1-priority ${task.priority.toLowerCase()}`}>{task.priority} priority</span>;
 }
 
 function DashboardSchedule({ today, tasks, pastDue }: { today: string; tasks?: Task[]; pastDue: Task[] }) {
@@ -186,7 +182,7 @@ function DashboardSchedule({ today, tasks, pastDue }: { today: string; tasks?: T
                   <span className="dashboard-v1-date-number">{day.getDate()}</span>
                   <span className="dashboard-v1-day-dots" aria-hidden="true">
                     {[...new Set(due.map((task) => task.priority))].map((priority) =>
-                      <i key={priority} className={`dashboard-v1-priority ${priority.toLowerCase()}`} />)}
+                      <i key={priority} className="study-priority" data-priority={priority} />)}
                   </span>
                 </button>
               );
@@ -214,7 +210,7 @@ function DashboardSchedule({ today, tasks, pastDue }: { today: string; tasks?: T
                     <span className="dashboard-v1-deadline-title">{task.title}</span>
                     <span className="dashboard-v1-assignment-meta">
                       <span>{task.subject}</span>
-                      <Priority task={task} />
+                      <PriorityLabel priority={task.priority} />
                       <time dateTime={task.due}>Due {shortDate(task.due)}</time>
                     </span>
                     {step && <span className="dashboard-v1-assignment-meta">Next step: {step.title} · {step.minutes} min</span>}
@@ -235,7 +231,7 @@ function DashboardSchedule({ today, tasks, pastDue }: { today: string; tasks?: T
                     <span className="dashboard-v1-deadline-title">{task.title}</span>
                     <span className="dashboard-v1-assignment-meta">
                       <span>{task.subject}</span>
-                      <Priority task={task} />
+                      <PriorityLabel priority={task.priority} />
                     </span>
                   </Link>
                 </li>

@@ -32,6 +32,12 @@ Suite sources are in [tests/](../apps/studytrack-next/tests/). Coverage includes
 
 ## Evidence status
 
+### F4 reminders and F5 assignment priority
+
+- ESLint, strict TypeScript, the isolated production build, 13 study domain tests, the full workspace regression suite, and `git diff --check` passed. The workspace suite used disposable MySQL 8.4.11, PHP 8.4.1, and headless Chromium.
+- Verified category eligibility, unique assignment rows, unfinished effort totals, removal after completion, preference persistence, account isolation, and concurrent saves. The bell reopens the existing F6 recovery panel for eligible missed automatic steps. The priority shortcut focuses the existing field and preserves study dates after saving.
+- Checked the saved Planner sort after reload and consistent priority labels across Planner, Dashboard, Upcoming Deadlines, and Calendar at 1440, 390, and 320 px. Deadlines remained chronological. The full suite covered F1, F2, F3, and F6. Set `STUDYTRACK_REMINDER_SCREENSHOTS` to capture the tested views with `test:workspace`.
+
 ### F6 adaptive schedule recovery
 
 - ESLint, strict TypeScript, the isolated production build, 11 scheduling and recovery domain tests, the full workspace regression suite, and `git diff --check` passed on Node 24.14.1. The workspace suite used disposable MySQL 8.4.11, PHP 8.4.1, and headless Chromium.

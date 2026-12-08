@@ -4,6 +4,8 @@ This records repository changes and checkpoints. See the [roadmap](ROADMAP.md) f
 
 ## Current working changes
 
+- Added grouped deadline and study-step reminders, Profile reminder preferences, a priority editing shortcut, and account-persisted Planner sorting.
+
 - Added optional Planner recovery for missed automatic study dates, with a read-only preview and explicit, revision-checked approval.
 
 - Refined the routine editor and added a weekly availability strip in Planner. Capacity warnings show the affected dates, scheduled and preferred minutes, and a direct schedule edit action.

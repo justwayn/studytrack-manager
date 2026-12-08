@@ -11,7 +11,7 @@ This describes the current Next.js implementation. [Testing](TESTING.md) tracks 
 | Upcoming Deadlines | Chronological groups for upcoming work, with stable Past due and Completed filters. Cards show checklist progress and link to the plan. The nearest assignment can offer a contextual focus action. |
 | Study Calendar | Month navigation, today and selected-date states, direct plan links and a selected-date agenda for assignment deadlines and unfinished study steps. Narrow layouts show a date-grouped agenda. |
 | Focus Session | Presets of 15/25/50 minutes and custom whole-minute durations from 1–180. Sessions can be linked to an assignment or entered from a contextual study step. Running and paused sessions are protected from replacement and require confirmation to reset from Focus. Completed sessions are saved by timer ID. The timer does not complete checklist steps automatically. |
-| Notifications | The workspace bell derives upcoming active deadlines due today through seven days out. It shows a count, previews up to eight due items and links to the full list and plans. |
+| Notifications | The workspace bell groups deadline and study-step reminders by assignment. It shows a count, previews up to eight assignments, and links to Planner, Upcoming Deadlines, and reminder preferences. |
 | Profile | Edit first and last name, age (13–120), and education level. Email is read-only. Preview an optional replacement photo before saving. Server checks JPG, PNG, or WebP, up to 2,000,000 bytes, decoded format and dimensions, and single-frame input. Log out remains a separate action. |
 
 ## Checklist editing
@@ -43,6 +43,18 @@ Planner offers recovery when unfinished automatic steps have dates before today 
 Recovery uses the personalized scheduler in deadline order, with higher priority first on ties. Each proposed assignment counts as workload for the next assignment. Only missed automatic dates are eligible to move. Manual dates, completed steps, existing future work, order, and estimates are preserved. Overdue steps use today and keep the original deadline. Recovery reports overloaded dates and steps that reach their deadline. With default scheduling, preferred capacity is unknown.
 
 Reviewing, cancelling, and keeping the existing schedule leave dates as saved. The current tab remembers dismissals for the same account, workspace revision, and local day. Applying an approved proposal revalidates it against the current revision and saves all proposed dates together. If the proposal is stale, reopen the review from the updated Planner.
+
+## Study reminders
+
+The bell derives reminders from the current workspace and the student's local date. Categories cover deadlines in the next seven days, assignments due today, overdue assignments, unfinished steps scheduled today, and missed unfinished steps. When several categories apply, an assignment appears once with its relevant details. Completed assignments and steps are excluded. The bell links to the existing Planner recovery panel when missed automatic steps qualify. Missed manual steps remain available through their assignment links.
+
+My Profile saves the five reminder categories per account. All five are enabled for accounts without a saved preference. Preference changes also apply to existing assignments.
+
+## Assignment priority and sorting
+
+Planner offers **Edit priority** in the assignment actions menu. It opens the existing assignment editor at the Priority field. High, Medium, and Low use the same indicator in Planner, Dashboard, Upcoming Deadlines, and Calendar assignment details. A priority-only edit preserves scheduled dates. Priority still informs future automatic planning and explicit rebuilds.
+
+Planner remembers the account's existing **Due date**, **Priority**, or **Name** sort choice. Due date is the default. Upcoming Deadlines and Calendar continue to use chronological ordering.
 
 ## Plans and assignment limits
 

@@ -1,4 +1,4 @@
-import { bodyLimit, recoveryApprovalSchema, stepRemovalConfirmationSchema, studyDate, workspaceSchema } from "@/domain/study/schema";
+import { bodyLimit, recoveryApprovalSchema, reminderPreferencesSchema, stepRemovalConfirmationSchema, studyDate, workspaceSchema } from "@/domain/study/schema";
 import { validOrigin } from "@/server/auth/tokens";
 import {
   WorkspaceError, loadWorkspace, matchesWorkspaceCsrf, saveWorkspace, workspaceSession,
@@ -55,6 +55,10 @@ function requestDay(request: Request) {
 export async function GET(request: Request) {
   try {
     const data = await loadWorkspace(await workspaceSession(), requestDay(request));
+    if (new URL(request.url).searchParams.get("view") === "reminders") {
+      return Response.json({ reminderPreferences: data.state?.reminderPreferences ?? null, csrf: data.csrf, revision: data.revision },
+        { headers: { ...headers, ETag: data.revision } });
+    }
     return Response.json(data, { headers: { ...headers, ETag: data.revision } });
   } catch (error) {
     return failure(error);
@@ -72,6 +76,14 @@ export async function POST(request: Request) {
       throw new WorkspaceError(428, "Load your current workspace before saving.");
     }
     const body = await readBody(request);
+    if (body?.reminderPreferences !== undefined) {
+      const preferences = reminderPreferencesSchema.safeParse(body.reminderPreferences);
+      if (!preferences.success || body.state !== undefined || body.recovery !== undefined || body.confirmedStepRemovals !== undefined) {
+        throw new WorkspaceError(422, "Invalid reminder preferences.");
+      }
+      const { revision } = await saveWorkspace(digest, expected, { reminderPreferences: preferences.data }, requestDay(request));
+      return Response.json({ saved: true }, { headers: { ...headers, ETag: revision } });
+    }
     if (body?.recovery !== undefined) {
       const approval = recoveryApprovalSchema.safeParse(body.recovery);
       if (!approval.success || body.state !== undefined || body.confirmedStepRemovals !== undefined) {

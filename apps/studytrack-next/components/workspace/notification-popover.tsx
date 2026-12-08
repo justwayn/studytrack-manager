@@ -1,20 +1,34 @@
 "use client";
 
-import { Bell } from "lucide-react";
+import { Bell, ListTodo } from "lucide-react";
 import Link from "next/link";
 import * as Popover from "radix-ui/popover";
-import { useRef, useState } from "react";
-import { daysUntil, dueLabel, upcomingTasks } from "@/domain/study/planning";
+import { useMemo, useRef, useState } from "react";
+import { daysUntil, dueLabel } from "@/domain/study/planning";
+import { reminderLabels, studyReminders } from "@/domain/study/reminders";
 import { HeaderTooltip } from "./header-tooltip";
 import { useWorkspace } from "./state";
 import { DateBlock, taskHref } from "./task-elements";
+
+const previewLimit = 8;
+const recoveryHref = "/planner?recovery=review#study-recovery-heading";
 
 export function NotificationPopover() {
   const [open, setOpen] = useState(false);
   const viewAll = useRef<HTMLAnchorElement>(null);
   const { state, today } = useWorkspace();
-  const upcoming = state && today ? upcomingTasks(state.tasks, today, 7) : [];
-  const count = upcoming.length;
+  const { sections, count, hasRecoverableSteps } = useMemo(
+    () => studyReminders(state?.tasks ?? [], today, state?.reminderPreferences),
+    [state?.tasks, today, state?.reminderPreferences],
+  );
+  let remainingRows = previewLimit;
+  const preview: typeof sections = [];
+  for (const { category, reminders } of sections) {
+    const visible = reminders.slice(0, remainingRows);
+    remainingRows -= visible.length;
+    if (visible.length) preview.push({ category, reminders: visible });
+    if (!remainingRows) break;
+  }
   const close = () => setOpen(false);
 
   return (
@@ -42,33 +56,46 @@ export function NotificationPopover() {
             }}>
             <div className="study-notifications-header">
               <div className="study-notifications-heading">
-                <h2 id="notification-title"><Bell size={16} aria-hidden="true" />Upcoming deadlines</h2>
-                <Link ref={viewAll} href="/deadlines" onNavigate={close}>View all</Link>
+                <h2 id="notification-title"><Bell size={16} aria-hidden="true" />Study reminders</h2>
+                <Link ref={viewAll} href="/deadlines" onNavigate={close}>View deadlines</Link>
               </div>
               <p id="notification-description" role="status">
-                {state ? `${count} ${count === 1 ? "assignment" : "assignments"} due in the next 7 days` : "Due in the next 7 days"}
+                {state ? `${count} assignment ${count === 1 ? "reminder" : "reminders"}` : "Loading reminders…"}
               </p>
             </div>
             <div className="study-notifications-body">
-              {count > 0 ? (
-                <ul className="study-notifications-list">
-                  {upcoming.slice(0, 8).map((task) => (
-                    <li key={task.id}>
-                      <Link className="study-notifications-item" href={taskHref(task)} onNavigate={close}>
-                        <DateBlock date={task.due} className="notification-date" />
-                        <span className="study-notifications-copy">
-                          <strong title={task.title}>{task.title}</strong>
-                          <span className="study-notifications-subject">{task.subject}</span>
-                          <span className="study-notifications-due" data-urgent={daysUntil(task.due, today) <= 1}>
-                            {dueLabel(task.due, today)}
+              {preview.map(({ category, reminders }) => (
+                <section className="study-notifications-group" key={category}>
+                  <h3>{reminderLabels[category]}</h3>
+                  <ul className="study-notifications-list">
+                    {reminders.map(({ task, deadline, remaining, stepsToday, missedSteps }) => (
+                      <li key={task.id}>
+                        <Link className="study-notifications-item" href={taskHref(task)} onNavigate={close}>
+                          {deadline ? <DateBlock date={task.due} className="notification-date" /> :
+                            <ListTodo className="notification-step-icon" size={16} aria-hidden="true" />}
+                          <span className="study-notifications-copy">
+                            <strong title={task.title}>{task.title}</strong>
+                            <span>{task.subject}</span>
+                            {deadline && <span className="study-notifications-due" data-urgent={daysUntil(task.due, today) <= 1}>
+                              {dueLabel(task.due, today)}{remaining.count > 0 && ` · ${remaining.count} ${remaining.count === 1 ? "step" : "steps"} left · ${remaining.minutes} min`}
+                            </span>}
+                            {stepsToday.count > 0 && <span>{stepsToday.count} {stepsToday.count === 1 ? "step" : "steps"} today · {stepsToday.minutes} min</span>}
+                            {missedSteps.count > 0 && <span>{missedSteps.count} missed {missedSteps.count === 1 ? "step" : "steps"} · {missedSteps.minutes} min</span>}
                           </span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : state && <p className="study-notifications-empty">No deadlines in the next 7 days. You are all caught up.</p>}
-              {count > 8 && <Link className="study-notifications-more" href="/deadlines" onNavigate={close}>See {count - 8} more deadlines</Link>}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              {state && count === 0 && <p className="study-notifications-empty">No reminders match your preferences.</p>}
+              {count > previewLimit && <Link className="study-notifications-more" href="/planner" onNavigate={close}>
+                View {count - previewLimit} more in Planner
+              </Link>}
+            </div>
+            <div className="study-notifications-footer">
+              {hasRecoverableSteps && <Link href={recoveryHref} onNavigate={close}>Open schedule recovery</Link>}
+              <Link href="/profile#notification-preferences" onNavigate={close}>Notification preferences</Link>
             </div>
           </Popover.Content>
         </Popover.Portal>

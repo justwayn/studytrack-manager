@@ -2,7 +2,7 @@
 
 import * as Checkbox from "@animate-ui/react/primitives/radix-ui/checkbox";
 import * as Dropdown from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
-import { ArrowRight, CalendarDays, Check, ChevronDown, CircleCheck, Ellipsis, Pencil, Plus, RotateCcw, Search } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronDown, CircleCheck, Ellipsis, Flag, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import * as Collapsible from "radix-ui/collapsible";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { StepDatePicker } from "@/components/shared/date-picker";
@@ -12,36 +12,37 @@ import type { Step, Task, Workspace } from "@/domain/study/schema";
 import { AddAssignment, useAssignmentDialog } from "./assignment-dialog";
 import { ChecklistEditor } from "./checklist-editor";
 import { PlannerFocus } from "./planner-focus";
-import { Heading, LoadingPlan, ProgressBar } from "./task-elements";
+import { Heading, LoadingPlan, PriorityLabel, ProgressBar } from "./task-elements";
 import { useWorkspace } from "./state";
 import { StudyRoutinePanel } from "./study-routine";
 import { StudyRecovery } from "./study-recovery";
 
 const filters = [["active", "In progress"], ["done", "Completed"], ["all", "All"]] as const;
-const sorts = { "Due date": "due", Priority: "priority", Name: "name" } as const;
+const sorts = { due: "Due date", priority: "Priority", name: "Name" } as const;
 type Filter = typeof filters[number][0];
-type SortLabel = keyof typeof sorts;
 
-export function Planner({ openTask, editRoutine }: { openTask?: string; editRoutine: boolean }) {
-  const { state, today, activeAssignments, revision, timerScope } = useWorkspace();
+export function Planner({ openTask, editRoutine, reopenRecovery }: { openTask?: string; editRoutine: boolean; reopenRecovery: boolean }) {
+  const { state, today, activeAssignments, revision, timerScope, mutate } = useWorkspace();
   const [filter, setFilter] = useState<Filter>(openTask ? "all" : "active");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortLabel>("Due date");
+  const sort = state?.plannerSort ?? "due";
   const [expanded, setExpanded] = useState(new Map<string, boolean>());
   const [drafts, setDrafts] = useState<Map<string, string>>(new Map());
   const planner = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const assignments = state?.tasks;
   const conflicts = useMemo(() => state ? studyRoutineConflicts(state, today) : undefined, [state, today]);
-  const tasks = useMemo(() => assignments ? filterTasks(assignments, filter, query, sorts[sort]) : [], [assignments, filter, query, sort]);
+  const tasks = useMemo(() => assignments ? filterTasks(assignments, filter, query, sort) : [], [assignments, filter, query, sort]);
   const defaultExpanded = tasks.find((task) => task.id === openTask)?.id ?? tasks.find((task) => !complete(task))?.id;
   const completedCount = (assignments?.length ?? 0) - activeAssignments;
   const jumpKey = openTask && assignments ? openTask : null;
+  const recoveryTarget = reopenRecovery && Boolean(assignments);
   useEffect(() => {
-    if (!jumpKey) return;
+    const targetId = jumpKey ? "task-" + jumpKey : recoveryTarget ? "study-recovery-heading" : null;
+    if (!targetId) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("task-" + jumpKey)?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
-  }, [jumpKey]);
+    document.getElementById(targetId)?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
+  }, [jumpKey, recoveryTarget]);
 
   function showNewAssignment() {
     setFilter("active");
@@ -64,7 +65,8 @@ export function Planner({ openTask, editRoutine }: { openTask?: string; editRout
       </Heading>
       <PlannerStatistics tasks={assignments} today={today} />
       {state && <StudyRoutinePanel openOnLoad={editRoutine} />}
-      {state && revision && timerScope && <StudyRecovery key={timerScope} state={state} today={today} revision={revision} accountScope={timerScope} />}
+      {state && revision && timerScope && <StudyRecovery key={timerScope} state={state} today={today} revision={revision}
+        accountScope={timerScope} reopen={reopenRecovery} />}
       <div className="planner-toolbar">
         <div className="filter-tabs" role="group" aria-label="Assignment status">
           {filters.map(([id, label]) => <button key={id} type="button" data-filter={id} className={id === filter ? "active" : undefined}
@@ -78,8 +80,11 @@ export function Planner({ openTask, editRoutine }: { openTask?: string; editRout
             <input ref={searchInput} type="search" id="task-search" placeholder="Find an assignment" aria-label="Find an assignment"
               value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
-          <FormSelect label="Sort assignments" name="task-sort" options={Object.keys(sorts)} defaultValue={sort}
-            container={() => planner.current} onValueChange={(value) => setSort(value as SortLabel)} />
+          <FormSelect label="Sort assignments" name="task-sort" options={Object.values(sorts)} value={sorts[sort]} disabled={!state}
+            container={() => planner.current} onValueChange={(value) => {
+              const selected = (Object.keys(sorts) as (keyof typeof sorts)[]).find((key) => sorts[key] === value);
+              if (selected && selected !== sort) void mutate((draft) => { draft.plannerSort = selected; });
+            }} />
         </div>
       </div>
       <section className="assignment-list" id="assignment-list" aria-label="Assignments">
@@ -181,7 +186,7 @@ function Assignment({ task, expanded, onToggle, draft, onDraftChange, conflict }
   const open = useAssignmentDialog();
   const { state, today, busy, atAssignmentLimit, mutate } = useWorkspace();
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const editSelected = useRef(false);
+  const editSelected = useRef<"assignment" | "priority" | null>(null);
   const [interacted, setInteracted] = useState(false);
   const addInput = useRef<HTMLInputElement>(null);
   const [editingChecklist, setEditingChecklist] = useState(false);
@@ -283,7 +288,7 @@ function Assignment({ task, expanded, onToggle, draft, onDraftChange, conflict }
               <span>{task.type}</span>
               <span>Due <time dateTime={task.due}>{shortDate(task.due)}</time></span>
               {overdue && <span className="planner-overdue">{dueLabel(task.due, today)}</span>}
-              <span className={`planner-priority ${task.priority.toLowerCase()}`}>{task.priority} priority</span>
+              <PriorityLabel priority={task.priority} />
               {done && <span>Completed</span>}
             </div>
           </div>
@@ -303,12 +308,16 @@ function Assignment({ task, expanded, onToggle, draft, onDraftChange, conflict }
                   transition={{ duration: 0 }} exitTransition={{ duration: 0 }} onCloseAutoFocus={(event) => {
                     if (!editSelected.current) return;
                     event.preventDefault();
-                    editSelected.current = false;
+                    const focusPriority = editSelected.current === "priority";
+                    editSelected.current = null;
                     menuTrigger.current?.focus();
-                    open(task);
+                    open(task, undefined, focusPriority);
                   }}>
-                  <Dropdown.Item data-edit={task.id} onSelect={() => { editSelected.current = true; }}>
+                  <Dropdown.Item data-edit={task.id} onSelect={() => { editSelected.current = "assignment"; }}>
                     <Pencil size={16} aria-hidden="true" /> Edit assignment
+                  </Dropdown.Item>
+                  <Dropdown.Item onSelect={() => { editSelected.current = "priority"; }}>
+                    <Flag size={16} aria-hidden="true" /> Edit priority
                   </Dropdown.Item>
                 </Dropdown.Content>
               </Dropdown.Portal>

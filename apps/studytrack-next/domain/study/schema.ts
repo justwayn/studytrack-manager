@@ -54,10 +54,18 @@ const studyWindow = z.strictObject({ start: studyTime, end: studyTime })
 export const studyRoutineSchema = z.record(z.enum(studyWeekdays), studyWindow.nullable());
 export type StudyRoutine = z.output<typeof studyRoutineSchema>;
 
+export const reminderCategories = ["upcoming", "dueToday", "overdue", "stepsToday", "missedSteps"] as const;
+export const reminderPreferencesSchema = z.record(z.enum(reminderCategories), z.boolean());
+export type ReminderPreferences = z.output<typeof reminderPreferencesSchema>;
+export const plannerSortSchema = z.enum(["due", "priority", "name"]);
+export type PlannerSort = z.output<typeof plannerSortSchema>;
+
 export const workspaceSchema = z.object({
   tasks: z.array(task).refine(unique),
   sessions: z.array(session).max(5000).refine(unique),
   studyRoutine: studyRoutineSchema.nullable().optional(),
+  reminderPreferences: reminderPreferencesSchema.optional(),
+  plannerSort: plannerSortSchema.optional(),
 });
 export type Workspace = z.output<typeof workspaceSchema>;
 export type Task = z.output<typeof task>;

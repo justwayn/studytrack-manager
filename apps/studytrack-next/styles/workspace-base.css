@@ -1,3 +1,17 @@
+.study-priority { color: var(--stm-workspace-secondary); white-space: nowrap; }
+.study-priority[data-priority="High"] { color: var(--stm-priority-high); }
+.study-priority[data-priority="Low"] { color: var(--stm-priority-low); }
+.study-priority::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+
 /* Scope the checked-in Tailwind reset to the legacy landing and workspace surfaces. */
 @layer base {
   :where(.legacy-app) *,

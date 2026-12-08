@@ -183,19 +183,6 @@
 }
 .dashboard-v1-relative { text-align: end; }
 .dashboard-v1-relative[data-nearest] { color: var(--dashboard-accent); font-weight: 600; }
-.dashboard-v1-priority { color: #a8c0c4; white-space: nowrap; }
-.dashboard-v1-priority.high { color: var(--stm-priority-high); }
-.dashboard-v1-priority.low { color: var(--stm-priority-low); }
-.dashboard-v1-priority::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-inline-end: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: 2px;
-}
 
 .dashboard-v1-utility {
   min-width: 0;
@@ -278,7 +265,7 @@
   min-height: 5px;
   margin-block-start: 1px;
 }
-.dashboard-v1-day-dots .dashboard-v1-priority::before {
+.dashboard-v1-day-dots .study-priority::before {
   display: block;
   width: 5px;
   height: 5px;

@@ -204,7 +204,7 @@ async function checkScheduleRecovery({ origin, harness, other }) {
   const fixed = { ...sample("recovery-fixed"), title: "Daily practice", steps: [
     { id: "practice", title: "Practice problems", date: today, minutes: 15, done: false },
   ] };
-  const fixture = { tasks: [second, fixed, first], sessions: [], studyRoutine: {
+  const fixture = { tasks: [second, fixed, first], sessions: [], plannerSort: "due", studyRoutine: {
     Monday: null, Tuesday: null, Wednesday: null, Thursday: null, Friday: null, Saturday: null,
     Sunday: { start: "23:00", end: "01:00" },
   } };
@@ -294,14 +294,15 @@ async function checkScheduleRecovery({ origin, harness, other }) {
   if (captures) await page.screenshot({ path: join(captures, "recovery-warnings.png"), animations: "disabled" });
 
   const overloaded = await get(harness);
-  assert.equal((await post(harness, overloaded, revised)).status(), 200);
+  const restored = { ...revised, tasks: [{ ...revised.tasks[0], notes: "Ready for another review" }, fixed, first] };
+  assert.equal((await post(harness, overloaded, restored)).status(), 200);
   await page.reload();
   const beforeApply = await get(harness);
   assert.equal((await approve(harness, beforeApply, { ...approval, date: missed })).status(), 409);
   const tampered = structuredClone(approval);
   tampered.changes[0].stepId = "manual";
   assert.equal((await approve(harness, beforeApply, tampered)).status(), 409);
-  assert.deepEqual((await get(harness)).state, revised);
+  assert.deepEqual((await get(harness)).state, restored);
   await reviewButton.click();
   await apply.click();
   await dialog.waitFor({ state: "hidden" });
@@ -324,6 +325,172 @@ async function checkScheduleRecovery({ origin, harness, other }) {
   assert.deepEqual(race.map((response) => response.status()).sort(), [200, 409]);
   assert.deepEqual((await get(harness)).state.tasks.map(({ steps }) => steps), saved.state.tasks.map(({ steps }) => steps));
   console.log("PASS: recovery previews are read-only, dismissal is remembered, capacity and overdue status are shown, and approvals are atomic, isolated, and revision checked.");
+  await checkRemindersAndPriority({ origin, harness, other });
+}
+
+async function checkRemindersAndPriority({ origin, harness, other }) {
+  const { page } = harness;
+  const captures = process.env.STUDYTRACK_REMINDER_SCREENSHOTS;
+  if (captures) mkdirSync(captures, { recursive: true });
+  const makeStep = (id, date, minutes, done = false) => ({ id, title: id, date, minutes, done });
+  const fixture = {
+    tasks: [
+      { ...sample("lab"), title: "Lab report", due: "2026-12-05" },
+      { ...sample("quiz"), title: "Calculus quiz", due: today, priority: "Low", steps: [
+        makeStep("Practice problems", today, 25), makeStep("Review formulas", "2026-12-05", 30),
+        makeStep("Read chapter", "2026-12-04", 60, true),
+      ] },
+      { ...sample("history"), title: "History notes", due: "2026-12-20", steps: [makeStep("Summarize sources", today, 35)] },
+      { ...sample("outline"), title: "Presentation outline", due: "2026-12-22", steps: [makeStep("Outline slides", "2026-12-04", 40)] },
+      { ...sample("reading"), title: "Economics reading", due: "2026-12-08" },
+      { ...sample("completed"), title: "Completed worksheet", due: today, completedWithoutSteps: true },
+    ],
+    sessions: [], studyRoutine: null, plannerSort: "due",
+  };
+  assert.equal((await post(harness, await get(harness), fixture)).status(), 200);
+  const bell = page.getByRole("button", { name: "Notifications" });
+  const panel = page.getByRole("dialog", { name: "Study reminders" });
+  const preferences = page.getByRole("region", { name: "Notification preferences" });
+  const stepsToday = preferences.getByRole("checkbox", { name: "Study steps scheduled today" });
+  const sort = page.getByRole("combobox", { name: "Sort assignments" });
+  const quiz = page.locator("#task-task-quiz");
+  const desktop = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [390, 760], [320, 630]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(origin + "/dashboard");
+    await bell.click();
+    await panel.getByText("5 assignment reminders").waitFor();
+    const quizReminder = panel.getByRole("link", { name: /Calculus quiz/ });
+    assert.equal(await quizReminder.count(), 1);
+    await quizReminder.getByText("Due today · 2 steps left · 55 min").waitFor();
+    await quizReminder.getByText("1 step today · 25 min").waitFor();
+    await quizReminder.getByText("1 missed step · 30 min").waitFor();
+    for (const label of ["Overdue assignments", "Assignments due today", "Study steps scheduled today", "Missed study steps", "Upcoming deadlines"]) {
+      await panel.getByRole("heading", { name: label, exact: true }).waitFor();
+    }
+    assert.equal(await panel.getByText("Completed worksheet", { exact: true }).count(), 0);
+    const box = await panel.boundingBox();
+    assert(box && box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height);
+    if (captures) await page.screenshot({ path: join(captures, `reminders-${width}.png`), animations: "disabled" });
+    await panel.getByRole("link", { name: "Notification preferences" }).click();
+    await page.waitForURL("**/profile#notification-preferences");
+    await stepsToday.waitFor();
+    assert(await stepsToday.isChecked());
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await preferences.scrollIntoViewIfNeeded();
+    if (captures) await page.screenshot({ path: join(captures, `preferences-${width}.png`), animations: "disabled" });
+  }
+  await page.setViewportSize(desktop);
+  await stepsToday.uncheck();
+  await preferences.getByRole("button", { name: "Save preferences" }).click();
+  await preferences.getByRole("status").getByText("Notification preferences saved.").waitFor();
+  const savedPreferences = await get(harness);
+  assert.equal(savedPreferences.state.reminderPreferences.stepsToday, false);
+  assert.deepEqual(savedPreferences.state.tasks, fixture.tasks);
+  await page.reload();
+  await stepsToday.waitFor();
+  assert.equal(await stepsToday.isChecked(), false);
+
+  await page.goto(origin + "/planner");
+  await page.getByRole("button", { name: "Keep existing schedule" }).click();
+  await page.getByRole("region", { name: "Let's get back on track." }).waitFor({ state: "hidden" });
+  await page.goto(origin + "/dashboard");
+  await bell.click();
+  await panel.getByText("4 assignment reminders").waitFor();
+  assert.equal(await panel.getByText("History notes", { exact: true }).count(), 0);
+  assert.equal(await panel.getByText("1 step today · 25 min").count(), 0);
+  await panel.getByRole("link", { name: "Open schedule recovery" }).click();
+  await page.waitForURL("**/planner?recovery=review#study-recovery-heading");
+  await page.getByRole("region", { name: "Let's get back on track." }).waitFor();
+  assert.equal((await get(harness)).revision, savedPreferences.revision);
+  await page.getByRole("button", { name: "Keep existing schedule" }).click();
+
+  await quiz.getByRole("button", { name: "Actions for Calculus quiz" }).click();
+  await page.getByRole("menuitem", { name: "Edit priority", exact: true }).click();
+  const editor = page.locator("#task-dialog");
+  const priority = editor.getByRole("combobox", { name: "Priority", exact: true });
+  await priority.waitFor();
+  assert(await priority.evaluate((element) => document.activeElement === element));
+  if (captures) await page.screenshot({ path: join(captures, "edit-priority.png"), animations: "disabled" });
+  await priority.click();
+  await page.getByRole("option", { name: "High", exact: true }).click();
+  await editor.locator("#save-task").click();
+  await editor.waitFor({ state: "hidden" });
+  await quiz.getByText("High priority", { exact: true }).waitFor();
+  assert.deepEqual((await get(harness)).state.tasks[1], { ...fixture.tasks[1], priority: "High" });
+  await sort.click();
+  await page.getByRole("option", { name: "Priority", exact: true }).click();
+  await sort.getByText("Priority", { exact: true }).waitFor();
+  await page.reload();
+  await sort.getByText("Priority", { exact: true }).waitFor();
+  await page.locator(".assignment-card").first().getByRole("heading", { name: "Calculus quiz" }).waitFor();
+  assert.equal((await get(harness)).state.plannerSort, "priority");
+
+  const expectedColor = await quiz.locator(".study-priority").evaluate((element) => getComputedStyle(element).color);
+  for (const [width, height] of [[1440, 900], [390, 760], [320, 630]]) {
+    await page.setViewportSize({ width, height });
+    for (const [path, locator] of [
+      ["/dashboard", ".dashboard-v1-deadline"], ["/deadlines", ".deadline-card"], ["/calendar", ".study-calendar-assignments > li"],
+    ]) {
+      await page.goto(origin + path);
+      const label = page.locator(locator).filter({ hasText: "Calculus quiz" }).locator(".study-priority").filter({ hasText: "High priority" });
+      await label.waitFor();
+      assert.equal(await label.evaluate((element) => getComputedStyle(element).color), expectedColor);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (path === "/deadlines") {
+        assert.deepEqual(await page.locator(".deadline-card-details h3").allTextContents(),
+          ["Calculus quiz", "Economics reading", "History notes", "Presentation outline"]);
+      }
+      if (captures) {
+        await label.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: join(captures, `${path.slice(1)}-priority-${width}.png`), animations: "disabled" });
+      }
+    }
+  }
+
+  await page.setViewportSize(desktop);
+  await page.goto(origin + "/planner");
+  const recovered = page.getByRole("region", { name: "Let's get back on track." });
+  await recovered.getByRole("button", { name: "Keep existing schedule" }).click();
+  for (const [width, height] of [[1440, 900], [390, 760], [320, 630]]) {
+    await page.setViewportSize({ width, height });
+    await sort.getByText("Priority", { exact: true }).waitFor();
+    await quiz.getByText("High priority", { exact: true }).waitFor();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await quiz.locator(".study-priority").scrollIntoViewIfNeeded();
+    if (captures) await page.screenshot({ path: join(captures, `priority-${width}.png`), animations: "disabled" });
+  }
+  await page.setViewportSize(desktop);
+  const expand = quiz.getByRole("button", { name: "Expand Calculus quiz" });
+  if (await expand.count()) await expand.click();
+  await quiz.getByRole("checkbox", { name: "Complete Practice problems" }).click();
+  await quiz.getByRole("checkbox", { name: "Reopen Practice problems" }).waitFor();
+  await quiz.getByRole("checkbox", { name: "Complete Review formulas" }).click();
+  await quiz.waitFor({ state: "hidden" });
+  await bell.click();
+  await panel.getByText("3 assignment reminders").waitFor();
+  assert.equal(await panel.getByRole("link", { name: /Calculus quiz/ }).count(), 0);
+  await page.keyboard.press("Escape");
+
+  const beforeRace = await get(harness);
+  const ownSettings = beforeRace.state.reminderPreferences;
+  const reminderSave = (target, snapshot, values) => post(target, snapshot, undefined, {}, { reminderPreferences: values });
+  assert.equal((await reminderSave(harness, beforeRace, { overdue: false })).status(), 422);
+  const distinctAccount = await get(other);
+  assert.equal((await reminderSave(other, { ...beforeRace, csrf: distinctAccount.csrf }, ownSettings)).status(), 409);
+  const restricted = await other.context.request.get(origin + "/api?view=reminders&date=" + today);
+  assert.equal(restricted.status(), 200);
+  assert.equal((await restricted.json()).reminderPreferences, null);
+  const results = await Promise.all([
+    reminderSave(harness, beforeRace, { ...ownSettings, overdue: false }),
+    reminderSave(harness, beforeRace, { ...ownSettings, upcoming: false }),
+  ]);
+  assert.deepEqual(results.map((response) => response.status()).sort(), [200, 409]);
+  const afterRace = await get(harness);
+  assert.equal(afterRace.state.plannerSort, "priority");
+  assert.deepEqual(afterRace.state.tasks, beforeRace.state.tasks);
+  assert.deepEqual((await get(other)).state, distinctAccount.state);
+  console.log("PASS: grouped accurate reminders, saved preferences and sorting, recovery navigation, priority editing and display, responsive views, account isolation, and concurrent settings saves.");
 }
 
 async function checkStudyRoutine({ origin, openBrowser, login, otherEmail, otherPassword, legacyEmail, legacyPassword }) {
@@ -342,7 +509,7 @@ async function checkStudyRoutine({ origin, openBrowser, login, otherEmail, other
   const other = { ...sample("routine-other"), title: "Statistics project", steps: [
     { id: "busy", title: "Work through the problem set", date: "2026-12-07", minutes: 150, done: false },
   ] };
-  const fixture = { tasks: [task, other], sessions: [] };
+  const fixture = { tasks: [task, other], sessions: [], plannerSort: "due" };
   const before = await get(harness);
   assert.equal((await post(harness, before, fixture)).status(), 200);
   await page.goto(origin + "/planner");
@@ -1372,7 +1539,7 @@ async function checkNotifications(page, origin) {
   await page.keyboard.press("Escape");
   await afterEntrance(page);
   const bell = page.getByRole("button", { name: "Notifications" });
-  const panel = page.getByRole("dialog", { name: "Upcoming deadlines" });
+  const panel = page.getByRole("dialog", { name: "Study reminders" });
   const account = page.getByRole("button", { name: "Open account menu" });
   const menu = page.getByRole("menu", { name: "Open account menu" });
   await sectionReady();
@@ -1380,7 +1547,7 @@ async function checkNotifications(page, origin) {
   await page.keyboard.press("Enter");
   await panel.waitFor();
   assert.equal(await panel.evaluate((node) => getComputedStyle(node).animationDuration), "0.18s");
-  await panel.getByText("9 assignments due in the next 7 days").waitFor();
+  await panel.getByText("9 assignment reminders").waitFor();
   const item = panel.getByRole("link", { name: new RegExp(title) });
   assert.equal(await item.locator(".study-notifications-copy strong").evaluate((node) => getComputedStyle(node).webkitLineClamp), "2");
   await item.getByText("Due today").waitFor();
@@ -1392,10 +1559,10 @@ async function checkNotifications(page, origin) {
     return scrolled;
   }));
   assert.equal(await bell.locator("#notification-count").textContent(), "9");
-  assert.equal(await panel.getByRole("link", { name: "See 1 more deadlines" }).getAttribute("href"), "/deadlines");
+  assert.equal(await panel.getByRole("link", { name: "View 1 more in Planner" }).getAttribute("href"), "/planner");
   const bounds = await panel.boundingBox();
   assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 400);
-  await page.waitForFunction(() => document.activeElement?.textContent === "View all");
+  await page.waitForFunction(() => document.activeElement?.textContent === "View deadlines");
   await page.keyboard.press("Tab");
   assert(await item.evaluate((node) => document.activeElement === node));
   await page.keyboard.press("Escape");
@@ -1427,10 +1594,10 @@ async function checkNotifications(page, origin) {
   await afterEntrance(page);
   await sectionReady();
   await bell.click();
-  await panel.getByText("0 assignments due in the next 7 days").waitFor();
-  await panel.getByText(/You are all caught up/).waitFor();
+  await panel.getByText("0 assignment reminders").waitFor();
+  await panel.getByText("No reminders match your preferences.").waitFor();
   assert.equal(await panel.evaluate((node) => getComputedStyle(node).animationName), "none");
-  await panel.getByRole("link", { name: "View all" }).click();
+  await panel.getByRole("link", { name: "View deadlines" }).click();
   await page.waitForURL(origin + "/deadlines");
   await page.unroute(api, fixture);
   console.log("PASS: notification motion, scroll, long titles, empty state, keyboard focus, navigation, and mutual dismissal with the account menu.");

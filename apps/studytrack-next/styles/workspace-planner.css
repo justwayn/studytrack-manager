@@ -285,19 +285,6 @@
 .study-planner .assignment-card[data-state="open"] .assignment-progress { grid-row: 2; grid-column: 1 / -1; }
 .study-planner .progress-track { background: #30494e; }
 .study-planner .progress-track i { background: var(--planner-accent); transition: width 180ms ease-out; }
-.planner-priority::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-inline-end: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: 1px;
-}
-.planner-priority { color: #a8c0c4; }
-.planner-priority.high { color: var(--stm-priority-high); }
-.planner-priority.low { color: var(--stm-priority-low); }
 .planner-overdue { color: var(--stm-past-due); }
 
 .planner-card-controls { display: flex; align-self: start; gap: 2px; }

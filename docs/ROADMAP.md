@@ -12,7 +12,9 @@
 | Verified | F2 customizable study schedules | Disposable workspace suite and Chromium review at 1440, 390, and 320 px. Inline Planner dates and automatic reset, deadline conflict handling, plus Calendar study-step entries. [Schedule rules](FEATURES.md#study-step-scheduling) |
 | Verified | F3 personalized study planning | Domain tests, disposable workspace regression suite, and Chromium review at 1440, 390, and 320 px. [Feature rules](FEATURES.md#personalized-study-planning) · [Testing](TESTING.md#f3-personalized-study-planning) |
 | Verified | F3.1 study routine UI refinement | Seven-day overview, wider editor, and date-specific capacity warnings verified in Chromium. [Testing](TESTING.md#f31-study-routine-ui) |
-| Deferred | F4 and F5 | Outside adaptive schedule recovery. |
+| Verified | F4 in-app study reminders | Grouped deadline and step reminders, account preferences, and Planner recovery navigation verified with disposable fixtures. [Testing](TESTING.md#f4-reminders-and-f5-assignment-priority) |
+| Verified | F5 priority customization | Priority editing, saved Planner sort, and shared indicators verified in Chromium at three widths. [Testing](TESTING.md#f4-reminders-and-f5-assignment-priority) |
+| Deferred | External reminder delivery and extended priority models | The current scope covers in-app reminders and the three existing assignment priorities. |
 | Verified | F6 adaptive schedule recovery | Planner review and atomic approval verified with domain tests, disposable workspace regression, and Chromium. [Testing](TESTING.md#f6-adaptive-schedule-recovery) |
 | In progress | Acceptance of the current UI revisions | Review compact layouts, focus order and restoration, touch targets, and section reflow. Verify the photo preview/save/reset flows and compact duration selector. [Checklist](TESTING.md) |
 | Planned | Cross-page consistency and remaining accessibility findings | Align due-status wording and controls where useful. Recheck historical contrast and landmark findings against current pages. [Audit](migration/PHASE_7_AUDIT.md) |

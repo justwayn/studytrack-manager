@@ -5,6 +5,7 @@ import { Brand } from "@/components/shared/brand";
 import { educationLevels } from "@/domain/identity";
 import { accountProfile, avatarLimit } from "@/server/auth/profile";
 import { ProfileEditor } from "./profile-editor";
+import { ReminderPreferences } from "./reminder-preferences";
 import "@/styles/profile.css";
 
 const errors = new Map([
@@ -38,6 +39,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           email={account.email} age={account.age} education={account.education_level} options={options}
           hasAvatar={Number(account.has_avatar) === 1} photoLimit={avatarLimit}
           saved={notice === "saved"} error={errors.get(notice ?? "")} />
+        <ReminderPreferences />
         <div className="account-profile-actions">
           <Link className="account-profile-link" href="/planner?routine=edit">
             <CalendarDays size={16} aria-hidden="true" /> Edit study routine

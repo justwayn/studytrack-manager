@@ -7,7 +7,7 @@ import { monthBounds, shiftMonth, tasksByDueDate, unfinishedStepsByDate, weekday
 import { addDays, atDate, complete, dueLabel } from "@/domain/study/planning";
 import type { Step, Task } from "@/domain/study/schema";
 import { AddAssignment } from "./assignment-dialog";
-import { LoadingPlan, ProgressBar, taskHref } from "./task-elements";
+import { LoadingPlan, PriorityLabel, ProgressBar, taskHref } from "./task-elements";
 import { useWorkspace } from "./state";
 
 const agendaQuery = "(max-width: 850px)";
@@ -34,7 +34,7 @@ function AssignmentDetails({ task, today }: { task: Task; today: string }) {
     <div className="study-calendar-details">
       <p>{task.subject}</p>
       <div className="study-calendar-meta">
-        <span className={`priority ${task.priority.toLowerCase()}`}>{task.priority} priority</span>
+        <PriorityLabel priority={task.priority} />
         <span data-status={status}>{status === "completed" ? "Completed" : dueLabel(task.due, today)}</span>
       </div>
       <div className="study-calendar-progress">

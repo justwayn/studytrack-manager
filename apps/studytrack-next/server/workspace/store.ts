@@ -1,8 +1,9 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
-import { activeAssignmentCount, bodyLimit, checklistRemovalError, limitError, scheduleChangeError, workspaceSchema, type Plan, type RecoveryApproval, type StepRemovalConfirmation, type Workspace } from "@/domain/study/schema";
+import { activeAssignmentCount, bodyLimit, checklistRemovalError, limitError, scheduleChangeError, workspaceSchema, type Plan, type RecoveryApproval, type ReminderPreferences, type StepRemovalConfirmation, type Workspace } from "@/domain/study/schema";
 import { planInsight } from "@/domain/study/insights";
+import { starterWorkspace } from "@/domain/study/planning";
 import { suggestScheduleRecovery } from "@/domain/study/recovery";
 import { db, transaction } from "@/server/db/pool";
 import { activeSession } from "@/server/auth/sessions";
@@ -64,6 +65,8 @@ function readSnapshot(raw: string | null) {
         item && typeof item === "object" ? { ...item, steps: legacyList(item.steps) } : item) : tasks,
       sessions: legacyList(stored?.sessions),
       studyRoutine: stored?.studyRoutine,
+      reminderPreferences: stored?.reminderPreferences,
+      plannerSort: stored?.plannerSort,
     });
     if (parsed.success) return parsed.data;
   } catch {
@@ -96,7 +99,8 @@ export async function loadActiveAssignmentCount(digest: Buffer) {
   }
 }
 
-type WorkspaceUpdate = { state: Workspace; confirmation?: StepRemovalConfirmation } | { recovery: RecoveryApproval };
+type WorkspaceUpdate = { state: Workspace; confirmation?: StepRemovalConfirmation } | { recovery: RecoveryApproval } |
+  { reminderPreferences: ReminderPreferences };
 
 function recoveryState(previous: Workspace | null, approval: RecoveryApproval, today: string) {
   const proposed = previous && today === approval.date ? suggestScheduleRecovery(previous, today) : undefined;
@@ -114,10 +118,16 @@ export async function saveWorkspace(digest: Buffer, expected: string, update: Wo
       throw new WorkspaceError(409, "Your workspace changed in another tab. Refresh it before saving again.");
     }
     const previous = readSnapshot(row.workspace);
-    const state = "recovery" in update ? recoveryState(previous, update.recovery, today) : update.state;
-    // Earlier snapshot clients omit the field. An explicit null restores default scheduling.
-    const next = state.studyRoutine === undefined && previous?.studyRoutine !== undefined
-      ? { ...state, studyRoutine: previous.studyRoutine } : state;
+    const state = "recovery" in update ? recoveryState(previous, update.recovery, today)
+      : "reminderPreferences" in update ? { ...(previous ?? starterWorkspace(today)), reminderPreferences: update.reminderPreferences }
+        : update.state;
+    // Earlier snapshot clients omit preferences. An explicit null restores default scheduling.
+    const next = {
+      ...state,
+      studyRoutine: state.studyRoutine === undefined ? previous?.studyRoutine : state.studyRoutine,
+      reminderPreferences: state.reminderPreferences ?? previous?.reminderPreferences,
+      plannerSort: state.plannerSort ?? previous?.plannerSort,
+    };
     const encoded = JSON.stringify(next);
     if (Buffer.byteLength(encoded) > bodyLimit) throw new WorkspaceError(413, "This workspace is too large to save.");
     const removalError = checklistRemovalError(state, previous, "confirmation" in update ? update.confirmation : undefined);

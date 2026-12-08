@@ -81,3 +81,5 @@ F3.2 prefers dates before the deadline when all eligible automatic steps fit in 
 F3.1 refines the routine editor and Planner summary. Overload warnings now show the affected dates and their scheduled, preferred, and excess minutes. [Personalized study planning](../FEATURES.md#personalized-study-planning).
 
 F6 adds opt-in recovery for missed automatic steps using the existing personalized scheduler and workspace save path. [Adaptive schedule recovery](../FEATURES.md#adaptive-schedule-recovery).
+
+F4 extends the workspace bell with grouped reminders and account-level category preferences. F5 persists Planner sorting and standardizes assignment priority labels. [Study reminders and priority](../FEATURES.md#study-reminders).

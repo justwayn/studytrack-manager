@@ -27,6 +27,10 @@ export function DateBlock({ date, className = "date-block" }: { date: string; cl
   return <span className={className}>{className === "notification-date" ? month : <small>{month}</small>}<strong>{value.getDate()}</strong></span>;
 }
 
+export function PriorityLabel({ priority }: { priority: Task["priority"] }) {
+  return <span className="study-priority" data-priority={priority}>{priority} priority</span>;
+}
+
 export function StepToggle({ task, step }: { task: Task; step: Step }) {
   const { mutate, busy, atAssignmentLimit } = useWorkspace();
   const blocked = atAssignmentLimit && complete(task);

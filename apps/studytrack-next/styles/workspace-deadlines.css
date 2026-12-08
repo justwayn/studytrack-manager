@@ -133,19 +133,6 @@
   color: var(--deadlines-secondary);
   font-size: 13px;
 }
-.deadline-priority { color: #a8c0c4; white-space: nowrap; }
-.deadline-priority.high { color: var(--stm-priority-high); }
-.deadline-priority.low { color: var(--stm-priority-low); }
-.deadline-priority::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-inline-end: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: 1px;
-}
 .deadline-card-status {
   display: grid;
   justify-items: end;

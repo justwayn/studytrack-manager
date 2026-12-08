@@ -76,6 +76,7 @@ Use 20–24 px between major workspace groups and 8–16 px for related controls
 - **Dashboard and Planner:** Shorten overview rows on compact screens. Keep next steps and assignment controls near the top. Preserve the desktop progress ring and disclose checklist detail on demand.
 - **Study routine:** Use a compact Monday–Sunday strip in Planner. In the editor, align weekday controls, time fields, and daily totals in one row on desktop. Stack each day's time fields below its label on phones. Keep the availability bars and weekly totals together, with Save and Cancel visible below the scrolling area.
 - **Schedule recovery:** Show the suggestion inline, with a divided date-and-minutes list and a quiet dismissal action. Open the review only on request. Show each assignment's date changes in a scrollable list with a persistent Apply and Cancel footer.
+- Group bell reminders by assignment and let the list scroll inside the popover. Keep the preferences and recovery links visible on short screens.
 - **Focus:** Use a spacious template grid or a compact duration selector, with the timer and primary action together.
 - **Deadlines and Calendar:** Lead with due timing and actionable assignments. Calendar pairs a month with a selected-day agenda on wider layouts and uses date groups on phones.
 - **Profile:** Standalone brand and back link, 1040 px content measure, and one 35:65 editor. Stack identity and fields on phones, with a full-width save action.
