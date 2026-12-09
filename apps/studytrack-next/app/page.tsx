@@ -365,9 +365,9 @@ export default function LandingPage() {
                 <Plus className="landing-icon" aria-hidden="true" focusable="false" />
               </summary>
               <p>
-                Yes. This demo saves your tasks and progress for this browser.
-                Use the same browser to return to your plan. Account sync is not
-                part of this prototype.
+                The browser demo saves tasks and progress in this browser. In the
+                signed-in workspace, StudyTrack Manager saves your plan and progress
+                to your account so you can return to them after signing in again.
               </p>
             </details>
             <details>

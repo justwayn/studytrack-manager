@@ -80,3 +80,8 @@
 .recovery-review-body > .recovery-notices { margin-top: 8px; }
 .recovery-dialog > footer { padding-top: 10px; }
 .recovery-dialog > footer [role="alert"] { margin-top: 4px; color: #ffaaa7; }
+@container (max-width: 460px) {
+  .recovery-panel { gap: 6px; padding: 12px; }
+  .recovery-panel h3 { padding-top: 8px; }
+  .recovery-panel .recovery-distribution { gap: 4px; }
+}

@@ -47,6 +47,7 @@ interface Clock {
   timer: Timer | null;
   saving: boolean;
   saved: boolean;
+  saveFailed: boolean;
   awaitingSave: boolean;
   retrySave: () => void;
   change: (minutes: number, custom?: boolean) => void;
@@ -65,6 +66,7 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [failedTimerId, setFailedTimerId] = useState<string | null>(null);
   const pending = useRef(false);
   const current = useRef<Timer | null>(null);
   const loadedKey = useRef<string | null>(null);
@@ -114,6 +116,7 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
     if (!key || loadedKey.current !== key || pending.current || busy || !state || current.current?.id !== finished.id) return;
     pending.current = true;
     setSaving(true);
+    setFailedTimerId(null);
     // Keep the finished timer and its ID on disk until the workspace acknowledges it.
     if (finished.running) update({ ...finished, running: false, remaining: 0 });
     try {
@@ -121,16 +124,21 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
         if (draft.sessions.some((item) => item.id === finished.id)) return;
         draft.sessions.push({ id: finished.id, minutes: finished.minutes, date: dateKey(new Date(finished.end)), completedAt: finished.end });
         draft.sessions = draft.sessions.slice(-planLimits[plan].sessions);
-      }, "Focus session complete. Take a well-earned break.");
-      if (!error && mounted.current && loadedKey.current === key && current.current?.id === finished.id) {
-        update(idleTimer(finished.minutes, finished.target, finished.custom));
-        setSaved(true);
+      }, "Focus session complete. Take a well-earned break.", undefined, { localError: true });
+      if (mounted.current && loadedKey.current === key && current.current?.id === finished.id) {
+        if (error) {
+          setFailedTimerId(finished.id);
+          if (window.location.pathname !== "/focus") notify("Focus session could not be saved. Open Focus session to retry.");
+        } else {
+          update(idleTimer(finished.minutes, finished.target, finished.custom));
+          setSaved(true);
+        }
       }
     } finally {
       pending.current = false;
       if (mounted.current) setSaving(false);
     }
-  }, [busy, key, mutate, plan, state, update]);
+  }, [busy, key, mutate, notify, plan, state, update]);
 
   useEffect(() => {
     if (!timer?.running) return;
@@ -186,8 +194,8 @@ export function FocusClockProvider({ children }: { children: ReactNode }) {
     if (!timer || pending.current || resumable(timer)) return;
     update({ ...timer, target });
   }, [update]);
-  const clock = useMemo(() => ({ timer, saving, saved, awaitingSave: awaitingSave(timer), retrySave, change, reset, toggle, start, selectTarget }),
-    [timer, saving, saved, retrySave, change, reset, toggle, start, selectTarget]);
+  const clock = useMemo(() => ({ timer, saving, saved, saveFailed: timer?.id === failedTimerId, awaitingSave: awaitingSave(timer), retrySave, change, reset, toggle, start, selectTarget }),
+    [timer, saving, saved, failedTimerId, retrySave, change, reset, toggle, start, selectTarget]);
   return <Context.Provider value={clock}>
     <SecondsContext.Provider value={seconds}>{children}</SecondsContext.Provider>
   </Context.Provider>;

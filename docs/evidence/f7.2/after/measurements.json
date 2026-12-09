@@ -1,0 +1,127 @@
+[
+  {
+    "w": 1440,
+    "menu": null
+  },
+  {
+    "w": 768,
+    "menu": [
+      44,
+      44
+    ]
+  },
+  {
+    "w": 390,
+    "menu": [
+      44,
+      44
+    ]
+  },
+  {
+    "w": 320,
+    "menu": [
+      44,
+      44
+    ]
+  },
+  {
+    "w": 1440,
+    "contrast": {
+      "footer": {
+        "fg": "rgb(176, 198, 201)",
+        "bg": "rgb(14, 21, 25)",
+        "ratio": 10.32
+      },
+      "education": {
+        "fg": "rgb(176, 198, 201)",
+        "bg": "rgb(11, 18, 21)",
+        "ratio": 10.59
+      }
+    },
+    "subscriptionBack": [
+      1229.609375,
+      110.390625
+    ],
+    "saturday": [
+      1329.4375,
+      57.546875
+    ],
+    "conflictDraftBottom": 509.046875,
+    "conflictButtonsStart": 548.046875
+  },
+  {
+    "w": 768,
+    "contrast": {
+      "footer": {
+        "fg": "rgb(176, 198, 201)",
+        "bg": "rgb(14, 21, 25)",
+        "ratio": 10.32
+      },
+      "education": {
+        "fg": "rgb(176, 198, 201)",
+        "bg": "rgb(11, 18, 21)",
+        "ratio": 10.59
+      }
+    },
+    "subscriptionBack": [
+      643.609375,
+      100.390625
+    ],
+    "saturday": [
+      663.28125,
+      63.71875
+    ],
+    "conflictDraftBottom": 509.046875,
+    "conflictButtonsStart": 548.046875
+  },
+  {
+    "w": 390,
+    "contrast": {
+      "footer": {
+        "fg": "rgb(176, 198, 201)",
+        "bg": "rgb(14, 21, 25)",
+        "ratio": 10.32
+      },
+      "education": {
+        "fg": "rgb(176, 198, 201)",
+        "bg": "rgb(11, 18, 21)",
+        "ratio": 10.59
+      }
+    },
+    "subscriptionBack": [
+      265.609375,
+      100.390625
+    ],
+    "saturday": [
+      310.703125,
+      46.28125
+    ],
+    "conflictDraftBottom": 436.484375,
+    "conflictButtonsStart": 475.484375
+  },
+  {
+    "w": 320,
+    "contrast": {
+      "footer": {
+        "fg": "rgb(176, 198, 201)",
+        "bg": "rgb(14, 21, 25)",
+        "ratio": 10.32
+      },
+      "education": {
+        "fg": "rgb(176, 198, 201)",
+        "bg": "rgb(11, 18, 21)",
+        "ratio": 10.59
+      }
+    },
+    "subscriptionBack": [
+      24,
+      100.390625
+    ],
+    "saturday": [
+      250.703125,
+      36.28125
+    ],
+    "conflictDraftBottom": 401.578125,
+    "conflictButtonsStart": 440.578125
+  }
+]

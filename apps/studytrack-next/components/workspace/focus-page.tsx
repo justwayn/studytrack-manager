@@ -205,6 +205,7 @@ function FocusTimer() {
       </div>
       <div className="study-focus-controls">
         <button id="timer-start" className="btn btn-small study-focus-primary"
+          aria-describedby={waitingToSave ? clock?.saveFailed ? "focus-save-error" : "focus-note" : undefined}
           disabled={!clock?.timer || clock.saving || (waitingToSave && busy)} onClick={waitingToSave ? clock?.retrySave : clock?.toggle}>
           {waitingToSave ? (clock?.saving ? "Saving session…" : "Retry saving session") : <>
             <Icon size={17} aria-hidden="true" /> {running ? "Pause focus" : engaged ? "Resume focus" : "Start focus"}
@@ -233,8 +234,11 @@ function FocusTimer() {
             }}>Reset session</button>
         </div>
       </dialog>
+      {waitingToSave && clock?.saveFailed && <p className="study-focus-note negative" id="focus-save-error" role="alert">
+        Your completed session couldn’t be saved. Retry to add it to your history.
+      </p>}
       <p className="study-focus-note" id="focus-note" role="status">
-        {waitingToSave && !clock?.saving ? "Your completed session is ready to save." :
+        {waitingToSave && !clock?.saving && !clock?.saveFailed ? "Your completed session is ready to save." :
           clock?.saved ? "Session saved. Stretch, breathe, and take a break." : ""}
       </p>
     </>

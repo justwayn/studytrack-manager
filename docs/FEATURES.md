@@ -44,7 +44,7 @@ Planner offers recovery when unfinished automatic steps have dates before today 
 
 Recovery uses the personalized scheduler in deadline order, with higher priority first on ties. Each proposed assignment counts as workload for the next assignment. Only missed automatic dates are eligible to move. Manual dates, completed steps, existing future work, order, and estimates are preserved. Overdue steps use today and keep the original deadline. Recovery reports overloaded dates and steps that reach their deadline. With default scheduling, preferred capacity is unknown.
 
-Reviewing, cancelling, and keeping the existing schedule leave dates as saved. The current tab remembers dismissals for the same account, workspace revision, and local day. Applying an approved proposal revalidates it against the current revision and saves all proposed dates together. If the proposal is stale, reopen the review from the updated Planner.
+Reviewing and dismissing a suggestion leave dates as saved. **Dismiss suggestion**, Escape from the review, and **Keep schedule and dismiss** hide the suggestion in the current tab for the same account, workspace revision, and local day. With missed-step reminders on, **Open schedule recovery** in Notifications restores the suggestion. Applying an approved proposal revalidates it against the current revision and saves all proposed dates together. If the proposal is stale, reopen the review from the updated Planner.
 
 ## Study reminders
 

@@ -197,6 +197,7 @@ async function checkAcceptanceRemediation({ origin, openBrowser, login, otherEma
   assert.equal((await post(harness, await get(harness), { tasks: [task], sessions: [] })).status(), 200);
   await page.goto(origin + "/planner");
   const tab = await context.newPage();
+  await tab.setViewportSize({ width: 320, height: 600 });
   await tab.clock.setFixedTime(date);
   await tab.goto(origin + "/planner");
 
@@ -233,6 +234,9 @@ async function checkAcceptanceRemediation({ origin, openBrowser, login, otherEma
       const review = second.getByRole("region", { name: "Conflicting assignment changes" });
       await review.getByText("Saved value · Saved notes " + scenario, { exact: true }).waitFor();
       await review.getByText("Your draft · Draft notes " + scenario, { exact: true }).waitFor();
+      await tab.waitForFunction(() => document.activeElement?.id === "assignment-conflict-title");
+      assert.deepEqual(await second.locator(".form-actions:visible button").allTextContents(),
+        ["Keep saved values and save", "Use my values and save"]);
       assert.equal((await get(harness)).state.tasks[0].notes, "Saved notes " + scenario);
       await saveEditor(tab, second, 200, scenario === "saved" ? "Keep saved values and save" : "Use my values and save");
     }
@@ -262,6 +266,9 @@ async function checkAcceptanceRemediation({ origin, openBrowser, login, otherEma
   await page.clock.setFixedTime(new Date(date.getTime() + 61_000));
   const retry = page.getByRole("button", { name: "Retry saving session", exact: true });
   await retry.waitFor();
+  await page.locator("#focus-save-error").waitFor();
+  assert.equal(await retry.getAttribute("aria-describedby"), "focus-save-error");
+  assert(!(await page.locator("#load-error").isVisible()));
   assert.equal(completionAttempts, 1);
   assert.equal((await get(harness)).state.sessions.length, 0);
   await page.reload();
@@ -396,7 +403,7 @@ async function checkScheduleRecovery({ origin, harness, other }) {
   await panel.getByText("3 missed study steps · 95 min · 2 assignments").waitFor();
   const baseline = await get(harness);
   assert.deepEqual(baseline.state, fixture);
-  await panel.getByRole("button", { name: "Keep existing schedule" }).click();
+  await panel.getByRole("button", { name: "Keep schedule and dismiss" }).click();
   await panel.waitFor({ state: "hidden" });
   await page.reload();
   await page.getByRole("button", { name: "Edit routine", exact: true }).waitFor();
@@ -429,9 +436,10 @@ async function checkScheduleRecovery({ origin, harness, other }) {
     if (captures) await page.screenshot({ path: join(captures, `recovery-review-${width}.png`), animations: "disabled" });
     assert.deepEqual((await get(harness)).state, revised);
     assert.equal((await get(harness)).revision, current.revision);
-    assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate((button) => button.getBoundingClientRect().bottom <= innerHeight));
+    assert(await dialog.getByRole("button", { name: "Dismiss suggestion", exact: true }).evaluate((button) => button.getBoundingClientRect().bottom <= innerHeight));
     if (width === 320) {
-      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await dialog.getByRole("button", { name: "Dismiss suggestion", exact: true }).click();
+      await page.waitForFunction(() => document.activeElement?.id === "notification-toggle");
     } else {
       // Reload discards the open preview and leaves the saved revision available for review.
       await page.reload();
@@ -457,7 +465,7 @@ async function checkScheduleRecovery({ origin, harness, other }) {
   await dialog.getByRole("alert").getByText(/workspace changed/).waitFor();
   assert(await apply.isDisabled());
   assert.deepEqual((await get(harness)).state, noCapacity);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await dialog.getByRole("button", { name: "Dismiss suggestion", exact: true }).click();
   await panel.getByText(/exceeds preferred study time/).waitFor();
   await panel.getByText(/assignment is already overdue/).waitFor();
   if (captures) await page.screenshot({ path: join(captures, "recovery-warnings.png"), animations: "disabled" });
@@ -561,7 +569,7 @@ async function checkRemindersAndPriority({ origin, harness, other }) {
   assert.equal(await stepsToday.isChecked(), false);
 
   await page.goto(origin + "/planner");
-  await page.getByRole("button", { name: "Keep existing schedule" }).click();
+  await page.getByRole("button", { name: "Keep schedule and dismiss" }).click();
   await page.getByRole("region", { name: "Let's get back on track." }).waitFor({ state: "hidden" });
   await page.goto(origin + "/dashboard");
   await bell.click();
@@ -572,7 +580,7 @@ async function checkRemindersAndPriority({ origin, harness, other }) {
   await page.waitForURL("**/planner?recovery=review#study-recovery-heading");
   await page.getByRole("region", { name: "Let's get back on track." }).waitFor();
   assert.equal((await get(harness)).revision, savedPreferences.revision);
-  await page.getByRole("button", { name: "Keep existing schedule" }).click();
+  await page.getByRole("button", { name: "Keep schedule and dismiss" }).click();
 
   await quiz.getByRole("button", { name: "Actions for Calculus quiz" }).click();
   await page.getByRole("menuitem", { name: "Edit priority", exact: true }).click();
@@ -620,7 +628,7 @@ async function checkRemindersAndPriority({ origin, harness, other }) {
   await page.setViewportSize(desktop);
   await page.goto(origin + "/planner");
   const recovered = page.getByRole("region", { name: "Let's get back on track." });
-  await recovered.getByRole("button", { name: "Keep existing schedule" }).click();
+  await recovered.getByRole("button", { name: "Keep schedule and dismiss" }).click();
   for (const [width, height] of [[1440, 900], [390, 760], [320, 630]]) {
     await page.setViewportSize({ width, height });
     await sort.getByText("Priority", { exact: true }).waitFor();

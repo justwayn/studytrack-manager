@@ -177,6 +177,7 @@
 .study-focus-reset:hover:not(:disabled) { border-color: var(--focus-accent); background: #9be2ce0d; }
 .study-focus-note { margin: 12px 0 0; color: var(--focus-secondary); text-align: center; font-size: 12px; }
 .study-focus-note:empty { margin: 0; }
+.study-focus-note.negative { color: var(--stm-past-due); }
 .study-focus-reset-dialog .form-actions .btn { min-height: 44px; }
 .study-focus :is(button, input, select):focus-visible { outline: 2px solid var(--focus-accent); outline-offset: 2px; }
 

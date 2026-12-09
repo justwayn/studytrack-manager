@@ -141,7 +141,7 @@
     --landing-header: 80px;
   }
 
-  .landing-page .menu-toggle { display: block; }
+  .landing-page .menu-toggle { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
   .landing-page .main-nav {
     display: none;
     position: absolute;

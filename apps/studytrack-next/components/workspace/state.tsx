@@ -67,7 +67,7 @@ interface WorkspaceContext {
   toast: string;
   retryLoad: () => void;
   notify: (message: string) => void;
-  mutate: (edit: (draft: Workspace) => void, success?: string, confirmation?: StepRemovalConfirmation) => Promise<string | null>;
+  mutate: (edit: (draft: Workspace) => void, success?: string, confirmation?: StepRemovalConfirmation, options?: { localError?: boolean }) => Promise<string | null>;
   applyRecovery: (proposal: ScheduleRecovery, revision: string) => Promise<string | null>;
 }
 
@@ -144,7 +144,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const mutate = useCallback(async (
-    edit: (draft: Workspace) => void, success?: string, confirmation?: StepRemovalConfirmation, recovery?: RecoveryApproval,
+    edit: (draft: Workspace) => void, success?: string, confirmation?: StepRemovalConfirmation,
+    { recovery, localError }: { recovery?: RecoveryApproval; localError?: boolean } = {},
   ) => {
     const signal = lifetime.current?.signal;
     if (!snapshot?.state || !signal || signal.aborted) return "Your workspace could not be loaded.";
@@ -173,7 +174,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         const latest = await read(signal).catch(() => null);
         if (latest?.csrf === snapshot.csrf && !signal.aborted) setSnapshot(latest);
       }
-      if (!signal.aborted) setError(message);
+      if (!signal.aborted && !localError) setError(message);
       return message;
     } finally {
       saving.current = false;
@@ -187,7 +188,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         throw new Error("This recovery suggestion is out of date. Review the latest schedule.");
       }
       draft.tasks = proposal.tasks;
-    }, "Suggested schedule applied.", undefined, proposal.approval);
+    }, "Suggested schedule applied.", undefined, { recovery: proposal.approval });
   }
 
   const activeAssignments = activeAssignmentCount(snapshot?.state?.tasks ?? []);

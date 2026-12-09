@@ -106,22 +106,23 @@
 .price-card .btn {
   width: 100%;
 }
-.pricing-note {
+.pricing-head .pricing-note {
   text-align: center;
-  color: #789399;
+  color: var(--stm-workspace-secondary);
   font-size: 12px;
-  margin-top: 28px;
+  margin: 0;
 }
 .pricing-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   max-width: 1240px;
   margin: auto;
 }
-.pricing-top .brand {
-  font-size: 23px;
-}
+.pricing-top .brand { font-size: 23px; }
+.pricing-top .btn { min-height: 44px; }
 .saved {
   color: #9be2ce;
   text-align: center;
@@ -137,15 +138,8 @@
   .price-card {
     min-height: 0;
   }
-  .pricing-top {
-    gap: 15px;
-  }
+  .pricing-top .brand { font-size: 20px; }
   .pricing-top .btn {
     padding: 0 15px;
   }
-}
-
-/* The PHP pricing route uses the inline wordmark from the site stylesheet. */
-.pricing-top .brand > span > small {
-  all: revert;
 }

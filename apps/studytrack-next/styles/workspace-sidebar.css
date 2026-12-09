@@ -47,6 +47,7 @@
 .study-sidebar .profile { gap: 8px; margin-top: 16px; padding-top: 16px; }
 .study-sidebar .profile .avatar { flex: none; width: 32px; height: 32px; }
 .study-sidebar-profile-name { min-width: 0; overflow-wrap: anywhere; }
+.study-sidebar .profile .study-sidebar-profile-name small { color: var(--stm-workspace-secondary); }
 
 .study-sidebar[data-collapsed="true"] { padding-inline: 8px; }
 .study-sidebar[data-collapsed="true"] .brand,

@@ -311,6 +311,7 @@
 .dashboard-v1-todo-list li + li { border-block-start: 1px solid var(--line); }
 .dashboard-v1-todo-list a { display: block; padding-block: 8px; }
 .dashboard-v1-todo-list .dashboard-v1-assignment-meta { margin-block-start: 2px; }
+.dashboard-v1-todo-completed { color: var(--dashboard-accent); }
 
 .dashboard-v1 .plan-insight {
   padding: 24px 0 0;
@@ -355,9 +356,6 @@
   .dashboard-v1-month-nav { grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .dashboard-v1-month-nav button,
   .dashboard-v1-calendar-grid button { min-height: 44px; }
-  .dashboard-v1-calendar-dates { overflow-x: auto; }
-  .dashboard-v1-weekdays,
-  .dashboard-v1-calendar-grid { min-width: 308px; }
 }
 
 @container (max-width: 480px) {

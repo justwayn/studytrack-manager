@@ -64,7 +64,7 @@ export function StudyRecovery({ state, today, revision, accountScope, reopen }: 
     setDismissed(dismissedKey);
     try { sessionStorage.setItem(storageKey, dismissedKey); } catch { /* The current Planner can still remember the dismissal. */ }
     setReview(null);
-    focusPlanner();
+    requestAnimationFrame(() => document.getElementById("notification-toggle")?.focus({ preventScroll: true }));
   }
 
   return (
@@ -83,8 +83,9 @@ export function StudyRecovery({ state, today, revision, accountScope, reopen }: 
         <div className="recovery-actions">
           <button ref={reviewButton} className="btn btn-white btn-small" type="button" disabled={busy}
             onClick={() => setReview({ proposal, revision, key })}>Review suggested schedule</button>
-          <button className="text-button" type="button" disabled={busy} onClick={() => dismiss(key)}>Keep existing schedule</button>
+          <button className="text-button" type="button" aria-describedby="recovery-dismiss-help" disabled={busy} onClick={() => dismiss(key)}>Keep schedule and dismiss</button>
         </div>
+        <p id="recovery-dismiss-help" className="sr-only">Dismisses the suggestion. With missed-step reminders on, reopen it from Notifications.</p>
       </section>}
       {review && <RecoveryReview proposal={review.proposal} stale={review.key !== key} busy={busy}
         onClose={() => dismiss(review.key)} onApply={async () => {
@@ -115,7 +116,7 @@ function RecoveryReview({ proposal, stale, busy, onClose, onApply }: {
 
   return (
     <dialog ref={dialog} className="task-dialog assignment-form recovery-dialog" aria-labelledby={id}
-      aria-describedby={`${id}-summary`} onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+      aria-describedby={`${id}-summary ${id}-dismiss`} onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
       <header>
         <h2 ref={heading} id={id} tabIndex={-1}>Review your new schedule</h2>
         <p id={`${id}-summary`}>{proposal.approval.changes.length} proposed {proposal.approval.changes.length === 1 ? "date change" : "date changes"}</p>
@@ -154,8 +155,9 @@ function RecoveryReview({ proposal, stale, busy, onClose, onApply }: {
           <button className="btn btn-white btn-small" type="button" disabled={stale || busy} onClick={async () => {
             setError((await onApply()) ?? "");
           }}>{busy ? "Saving…" : "Apply suggested schedule"}</button>
-          <button className="text-button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
+          <button className="text-button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Dismiss suggestion</button>
         </div>
+        <p id={`${id}-dismiss`}>With missed-step reminders on, reopen a dismissed suggestion from Notifications.</p>
       </footer>
     </dialog>
   );

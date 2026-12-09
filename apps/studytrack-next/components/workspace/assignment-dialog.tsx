@@ -15,6 +15,7 @@ const fieldLabels = {
 } satisfies Record<keyof TaskFields, string>;
 const editableFields = Object.keys(fieldLabels) as (keyof TaskFields)[];
 type FieldConflict = { field: keyof TaskFields; saved: string; draft: string };
+const conflictMessage = "Another tab changed the same fields. Review the saved values and your draft before saving.";
 
 const OpenAssignment = createContext<(task?: Task, onCreated?: () => void, focusPriority?: boolean) => void>(() => {});
 
@@ -47,6 +48,7 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const editTrigger = useRef<Element | null>(null);
   const priorityTrigger = useRef<HTMLButtonElement>(null);
+  const conflictHeading = useRef<HTMLHeadingElement>(null);
   const returnToEditor = useRef(false);
   const deleted = useRef(false);
   const [formError, setFormError] = useState("");
@@ -57,7 +59,12 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
   const [closing, setClosing] = useState(false);
   const [invalid, setInvalid] = useState({ title: false, subject: false });
   const create = !task;
+  const reviewing = conflicts.length > 0;
   const { today, busy, mutate } = useWorkspace();
+
+  useEffect(() => {
+    if (reviewing) conflictHeading.current?.focus();
+  }, [reviewing]);
 
   useEffect(() => {
     const element = dialog.current;
@@ -136,13 +143,13 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
         Object.assign(updated, { [field]: intended });
       }
       if (latestConflicts.length && (!resolution || JSON.stringify(latestConflicts) !== JSON.stringify(conflicts))) {
-        throw new Error("Another tab changed the same fields. Review the saved values and your draft before saving.");
+        throw new Error(conflictMessage);
       }
       if (old.due !== updated.due) updated.steps = planStudySteps(updated, draft, today, { keepMissed: true });
       draft.tasks[index] = updated;
     }, task ? "Your plan has been updated." : "Your next chapter has a plan.");
     setConflicts(latestConflicts);
-    if (error) setFormError(error);
+    if (error) setFormError(error === conflictMessage ? "" : error);
     else {
       if (!task) onCreated?.();
       dismiss();
@@ -189,9 +196,10 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
 
   return <>
     <dialog ref={dialog} id="task-dialog" className={create ? "task-dialog assignment-form assignment-create" : "task-dialog assignment-form"}
+      data-reviewing-conflicts={reviewing || undefined}
       data-confirming-delete={confirmDelete ? "" : undefined}
-      data-closing={closing && !confirmDelete ? "" : undefined} aria-labelledby="task-dialog-title"
-      aria-describedby={create ? "assignment-intro form-help" : "form-help"} onClose={() => {
+      data-closing={closing && !confirmDelete ? "" : undefined} aria-labelledby={reviewing ? "assignment-conflict-title" : "task-dialog-title"}
+      aria-describedby={reviewing ? undefined : create ? "assignment-intro form-help" : "form-help"} onClose={() => {
         onClose();
         if (deleted.current && !editTrigger.current?.isConnected) {
           document.querySelector<HTMLInputElement>("#task-search")?.focus();
@@ -199,60 +207,68 @@ function AssignmentDialog({ task, onCreated, focusPriority, onClose }: {
       }}
       onCancel={(event) => { event.preventDefault(); dismiss(); }}>
       <button type="button" className="dialog-close" data-close-task aria-label="Close assignment form" onClick={() => dismiss()}><X size={18} aria-hidden="true" /></button>
-      <span className="eyebrow">MAKE ROOM FOR YOUR NEXT SMALL WIN</span>
-      <h2 id="task-dialog-title">{task ? <>A little <em>adjustment.</em></> : <>Create a <em>study plan.</em></>}</h2>
+      {!reviewing && <>
+        <span className="eyebrow">MAKE ROOM FOR YOUR NEXT SMALL WIN</span>
+        <h2 id="task-dialog-title">{task ? <>A little <em>adjustment.</em></> : <>Create a <em>study plan.</em></>}</h2>
+      </>}
       {create && <p id="assignment-intro">Start with the details. We’ll help you break it down.</p>}
       <form id="task-form" onSubmit={(event) => {
         const submitter = (event.nativeEvent as SubmitEvent).submitter;
         const choice = submitter instanceof HTMLButtonElement ? submitter.value : "";
         void submit(event, choice === "saved" || choice === "draft" ? choice : undefined);
       }} aria-busy={busy || undefined}>
-        <input type="hidden" name="id" value={task?.id ?? ""} />
-        <FloatingField label="Assignment title" name="title" defaultValue={task?.title} required maxLength={100}
-          aria-invalid={invalid.title || undefined} aria-describedby={invalid.title ? "form-error" : undefined}
-          onChange={() => { if (invalid.title) setInvalid({ ...invalid, title: false }); }} />
-        <div className="form-grid">
-          <FloatingField label="Subject" name="subject" defaultValue={task?.subject} required maxLength={50}
-            aria-invalid={invalid.subject || undefined} aria-describedby={invalid.subject ? "form-error" : undefined}
-            onChange={() => { if (invalid.subject) setInvalid({ ...invalid, subject: false }); }} />
-          <FormSelect label="Assignment type" name="type" options={taskTypes} defaultValue={task?.type ?? taskTypes[0]}
-            container={() => dialog.current} />
+        <div className="assignment-edit-fields" hidden={reviewing}>
+          <input type="hidden" name="id" value={task?.id ?? ""} />
+          <FloatingField label="Assignment title" name="title" defaultValue={task?.title} required maxLength={100}
+            aria-invalid={invalid.title || undefined} aria-describedby={invalid.title ? "form-error" : undefined}
+            onChange={() => { if (invalid.title) setInvalid({ ...invalid, title: false }); }} />
+          <div className="form-grid">
+            <FloatingField label="Subject" name="subject" defaultValue={task?.subject} required maxLength={50}
+              aria-invalid={invalid.subject || undefined} aria-describedby={invalid.subject ? "form-error" : undefined}
+              onChange={() => { if (invalid.subject) setInvalid({ ...invalid, subject: false }); }} />
+            <FormSelect label="Assignment type" name="type" options={taskTypes} defaultValue={task?.type ?? taskTypes[0]}
+              container={() => dialog.current} />
+          </div>
+          <div className="form-grid">
+            <DatePicker label="Due date" name="due" defaultValue={task?.due ?? addDays(5, today)} required
+              container={() => dialog.current} onExitEscape={() => dismiss()} />
+            <FormSelect label="Priority" name="priority" options={priorities} defaultValue={task?.priority ?? priorities[0]} triggerRef={priorityTrigger}
+              tones={priorityTones} container={() => dialog.current} />
+          </div>
+          <label>Notes <span className="muted">(optional)</span><textarea name="notes" defaultValue={task?.notes} maxLength={1000} rows={3} placeholder="What do you need to remember?" /></label>
+          <p className="form-help assignment-checklist-hint" id="form-help">
+            <ListChecks size={16} aria-hidden="true" />
+            <span>{create
+              ? "We’ll create a suggested checklist you can adjust as you go."
+              : "Your checklist stays intact. Changing the deadline updates the dates for remaining steps."}</span>
+          </p>
+          {!reviewing && <div className="form-actions">
+            {task && <button ref={deleteTrigger} type="button" className="text-button" disabled={busy || closing} onClick={() => {
+              setFormError("");
+              setDeleteError("");
+              setConfirmDelete(true);
+            }}>Delete assignment</button>}
+            <button type="button" className="btn btn-outline btn-small" data-close-task onClick={() => dismiss()}>Cancel</button>
+            <button type="submit" className="btn btn-white btn-small" id="save-task" disabled={busy || closing}>{task ? "Save changes" : "Create study plan"}</button>
+          </div>}
         </div>
-        <div className="form-grid">
-          <DatePicker label="Due date" name="due" defaultValue={task?.due ?? addDays(5, today)} required
-            container={() => dialog.current} onExitEscape={() => dismiss()} />
-          <FormSelect label="Priority" name="priority" options={priorities} defaultValue={task?.priority ?? priorities[0]} triggerRef={priorityTrigger}
-            tones={priorityTones} container={() => dialog.current} />
-        </div>
-        <label>Notes <span className="muted">(optional)</span><textarea name="notes" defaultValue={task?.notes} maxLength={1000} rows={3} placeholder="What do you need to remember?" /></label>
-        <p className="form-help assignment-checklist-hint" id="form-help">
-          <ListChecks size={16} aria-hidden="true" />
-          <span>{create
-            ? "We’ll create a suggested checklist you can adjust as you go."
-            : "Your checklist stays intact. Changing the deadline updates the dates for remaining steps."}</span>
-        </p>
-        {conflicts.length > 0 && <section className="assignment-edit-conflicts" aria-label="Conflicting assignment changes">
-          <ul>
-            {conflicts.map(({ field, saved, draft }) => <li key={field}>
-              <strong>{fieldLabels[field]}</strong>
-              <p>Saved value · {saved || "(empty)"}</p>
-              <p>Your draft · {draft || "(empty)"}</p>
-            </li>)}
-          </ul>
-        </section>}
-        <div className="form-actions">
-          {task && <button ref={deleteTrigger} type="button" className="text-button" disabled={busy || closing} onClick={() => {
-            setFormError("");
-            setDeleteError("");
-            setConfirmDelete(true);
-          }}>Delete assignment</button>}
-          <button type="button" className="btn btn-outline btn-small" data-close-task onClick={() => dismiss()}>Cancel</button>
-          <button type="submit" className="btn btn-white btn-small" id="save-task" disabled={busy || closing}>{task ? "Save changes" : "Create study plan"}</button>
-          {conflicts.length > 0 && <>
+        {reviewing && <>
+          <section className="assignment-edit-conflicts" aria-labelledby="assignment-conflict-title">
+            <h2 ref={conflictHeading} id="assignment-conflict-title" tabIndex={-1}>Conflicting assignment changes</h2>
+            <p>Compare the saved values with your draft before choosing what to keep.</p>
+            <ul>
+              {conflicts.map(({ field, saved, draft }) => <li key={field}>
+                <strong>{fieldLabels[field]}</strong>
+                <p>Saved value · {saved || "(empty)"}</p>
+                <p>Your draft · {draft || "(empty)"}</p>
+              </li>)}
+            </ul>
+          </section>
+          <div className="form-actions assignment-conflict-actions">
             <button type="submit" value="saved" className="btn btn-outline btn-small" disabled={busy || closing}>Keep saved values and save</button>
             <button type="submit" value="draft" className="btn btn-white btn-small" disabled={busy || closing}>Use my values and save</button>
-          </>}
-        </div>
+          </div>
+        </>}
       </form>
       <p id="form-error" role="alert" className="negative" hidden={!formError}>{formError}</p>
     </dialog>

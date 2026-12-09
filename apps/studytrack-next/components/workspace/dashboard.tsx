@@ -233,6 +233,7 @@ function DashboardSchedule({ today, tasks, pastDue }: { today: string; tasks?: T
                     <span className="dashboard-v1-assignment-meta">
                       <span>{task.subject}</span>
                       <PriorityLabel priority={task.priority} />
+                      {complete(task) && <span className="dashboard-v1-todo-completed">Completed</span>}
                     </span>
                   </Link>
                 </li>

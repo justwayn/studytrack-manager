@@ -50,6 +50,7 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+.assignment-edit-fields:not([hidden]) { display: grid; gap: 16px; min-width: 0; }
 .task-dialog.assignment-form .form-grid { gap: 16px; align-items: end; }
 .task-dialog.assignment-form label {
   margin: 0;
@@ -107,9 +108,23 @@
   background: var(--assignment-surface);
 }
 .assignment-form .form-actions .btn { min-height: 44px; }
-.assignment-edit-conflicts { font-size: 13px; overflow-wrap: anywhere; }
-.assignment-edit-conflicts li + li { margin-block-start: 8px; }
-.assignment-edit-conflicts p { margin-block: 4px 0; }
+.task-dialog.assignment-form[data-reviewing-conflicts] form {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+.assignment-edit-conflicts { min-height: 0; overflow: auto; overflow-wrap: anywhere; font-size: 14px; }
+.task-dialog.assignment-form .assignment-edit-conflicts h2 { margin-block-start: 0; font-size: clamp(20px, 4vw, 24px); }
+.assignment-edit-conflicts ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.assignment-edit-conflicts li { padding-block: 10px; border-block-start: 1px solid var(--line); }
+.assignment-edit-conflicts p { margin-block: 4px 0; color: var(--stm-workspace-secondary); }
+.assignment-edit-conflicts li p { white-space: pre-wrap; }
+.assignment-form .assignment-conflict-actions { position: static; }
+@media (max-width: 500px) {
+  .assignment-conflict-actions .btn { flex: 1 0 100%; justify-content: center; }
+}
 .assignment-form #form-error { margin: 8px 0 0; font-size: 13px; }
 .assignment-form[data-closing] > :is(form, button) { pointer-events: none; }
 

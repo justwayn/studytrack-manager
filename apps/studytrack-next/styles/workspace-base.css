@@ -1,3 +1,4 @@
+.study-shell .workspace-main .app-footer { color: var(--stm-workspace-secondary); }
 .study-priority { color: var(--stm-workspace-secondary); white-space: nowrap; }
 .study-priority[data-priority="High"] { color: var(--stm-priority-high); }
 .study-priority[data-priority="Low"] { color: var(--stm-priority-low); }
